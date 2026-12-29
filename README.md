@@ -12,7 +12,10 @@ It works on QMK keyboards with per-key RGB, with a small program on Linux or Win
 
 ## Try it now, without flashing anything
 
-**Windows 10 or 11:** install [Python](https://www.python.org/downloads/) 3.11 or newer, then in a terminal:
+**Windows 10 or 11:** download [keyrics.exe](https://github.com/sfxwave/keyrics/releases/latest/download/keyrics.exe) and open it
+to [set up your keyboard](#put-it-on-your-keyboard). Windows may warn about an unknown publisher, because the app isn't
+signed: choose *More info*, then *Run anyway*. To try the preview below first, install
+[Python](https://www.python.org/downloads/) 3.11 or newer instead, then in a terminal:
 
 ```sh
 py -m pip install --user pipx
@@ -36,12 +39,15 @@ That draws a keyboard in your terminal and plays along.
 
 ## Put it on your keyboard
 
+Open the Windows app, or run:
+
 ```sh
 keyrics gui
 ```
 
-This opens a page in your browser that recognises your keyboard, gives you its firmware, and shows the steps for
-exactly that board. It knows more than 50 keyboards from Keychron, Glorious, MonsGeek, Akko, Drop, ZSA, NovelKeys and others.
+This opens a page in your browser that recognises your keyboard, saves your key layout, gives you the firmware, and
+shows the steps for exactly that board. On Linux it can also flash most Keychron boards for you: it saves the old
+firmware first, and stops if anything doesn't match. It knows more than 50 keyboards from Keychron, Glorious, MonsGeek, Akko, Drop, ZSA, NovelKeys and others.
 
 > [!IMPORTANT]
 > This replaces your keyboard's firmware. First save your layout to a file in VIA or Vial, and get your
@@ -103,6 +109,7 @@ Colour, brightness and fade speed follow your keyboard's normal RGB controls.
 | Runs on a real keyboard | Keychron Q2 (ANSI, knob): bars, lyrics, typing and VIA |
 | Builds | Every keyboard in `keyrics gui`, and more. **Only the Q2 has been tried for real**, so tell us about yours. |
 | Windows | New. It has not had much use on real PCs yet, so please report anything odd. |
+| Flash button | New. Its checks are tested, but it has not flashed a real keyboard yet. |
 | Not supported | Split keyboards light up only on the half with the cable. macOS. Wireless modes. |
 
 If you try another board, please say how it went in an [issue](https://github.com/sfxwave/keyrics/issues).

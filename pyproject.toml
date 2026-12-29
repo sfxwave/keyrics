@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keyrics"
-version = "0.2.1"
+version = "0.3.0"
 description = "Your keyboard sings along: music bars and live lyrics on the keys of any QMK board with per-key RGB."
 readme = "README.md"
 license = "GPL-2.0-or-later"
