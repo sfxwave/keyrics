@@ -28,7 +28,7 @@ label { display:block; margin-bottom:12px } input { accent-color:var(--accent) }
 <main>
 <div id="bars" aria-hidden="true"></div>
 <h1>Set up keyrics</h1>
-<p class="dim" id="intro">Plug your keyboard in with its cable. This page never flashes anything by itself.</p>
+<p class="dim" id="intro">Plug your keyboard in with its cable. Nothing is flashed until you say so.</p>
 <section id="s1"><div class="n">1</div><div><h2>Your keyboard</h2>
   <p id="found" role="status">Looking...</p>
   <select id="board" aria-label="Keyboard"></select>
@@ -44,7 +44,8 @@ label { display:block; margin-bottom:12px } input { accent-color:var(--accent) }
   <p><a class="button main" id="get">Download</a></p><p class="dim" id="file"></p></div></section>
 <section id="s4"><div class="n">4</div><div><h2>Put the keyboard in flashing mode</h2>
   <p id="enter"></p><p class="dim">It stops typing and its lights go out. That's normal.</p><p id="boot" role="status"></p></div></section>
-<section id="s5"><div class="n">5</div><div><h2>Flash it</h2><div id="flash"></div>
+<section id="s5"><div class="n">5</div><div><h2>Flash it</h2><div id="auto" hidden><p><button class="main" data-do="flash">Flash it for me</button></p>
+  <p class="dim">This downloads the firmware, saves what's on your keyboard now, then flashes. Or do it by hand:</p></div><pre id="flash-said" role="status" hidden></pre><div id="flash"></div>
   <p class="dim">Don't unplug it until it's done. If it doesn't come back, repeat step 4 and flash again, or flash the original firmware.</p></div></section>
 </div>
 <section id="s6"><div class="n" id="last">2</div><div><h2>Play some music</h2>
@@ -57,7 +58,7 @@ label { display:block; margin-bottom:12px } input { accent-color:var(--accent) }
 <script>
 const F = /*FACTS*/null, $ = id => document.getElementById(id)
 const CHIPS = {'stm32-dfu':'STM32','wb32-dfu':'WB32','atmel-dfu':'ATmega32U4','lufa-ms':'ATmega32U4','rp2040':'RP2040','halfkay':'Teensy','custom':'ZSA'}
-let now = {found:[], boot:[], missing:[]}, picked = false, last = ''
+let busy = false, now = {found:[], boot:[], missing:[]}, picked = false, last = ''
 $('bars').innerHTML = [30,55,80,64,42,58,90,70,48,36,62,82,54,34,20].map((h,n) => `<i style="--h:${h};--n:${n}"></i>`).join('')
 $('board').innerHTML = '<option value="">Choose your keyboard</option>' + F.boards.map((b,i) => `<option value="${i}">${b.name}</option>`).join('')
 
@@ -115,12 +116,13 @@ function draw() {
     const ok = v && $('saved').checked
     $('get').hidden = !ok
     text('file', !v ? 'Choose your version in step 1 first.' : !$('saved').checked ? 'Tick the box in step 2 first.' : v.file, 'dim')
-    if (ok) $('get').href = 'https://github.com/sfxwave/keyrics/releases/latest/download/' + v.file
+    if (ok) $('get').href = `https://github.com/sfxwave/keyrics/releases/download/v${F.version}/${v.file}`
     const wrong = v && now.boot.length && !now.boot.includes(v.boot), right = v && now.boot.includes(v.boot)
     text('boot', right ? `It's in flashing mode, with the right chip (${CHIPS[v.boot]}).` : wrong ? `Stop: this is a ${now.boot.map(c => CHIPS[c]).join(' and a ')} chip, but this firmware is for ${CHIPS[v.boot] || v.chip}. Don't flash it.`
       : v?.boot == 'tinyuf2' ? 'A USB drive appears when it worked.' : 'Waiting for the keyboard...', right ? 'good' : wrong ? 'warn' : 'dim')
     $('s2').className = $('saved').checked ? 'done' : ''
     $('s4').className = right ? 'done' : ''
+    $('auto').hidden = !busy && !(right && ok && F.flashable.includes(v.target))
     const html = !ok ? '<p class="dim">Finish the steps above first.</p>' : wrong ? '<p class="warn">Wrong chip, see step 4.</p>' : flash(v)
     if (last != html) $('flash').innerHTML = last = html
   }
@@ -139,13 +141,14 @@ $('version').onchange = $('saved').onchange = draw
 document.onclick = async e => {
   const t = e.target
   if (t.dataset.do) {
-    const name = t.dataset.do, said = $(name == 'save' ? 'save-said' : 'said')
-    said.hidden = false; said.textContent = 'One moment...'; t.disabled = true
+    const name = t.dataset.do, said = $({save:'save-said', flash:'flash-said'}[name] || 'said')
+    said.hidden = false; said.textContent = name == 'flash' ? "Flashing. Don't unplug the keyboard..." : 'One moment...'; t.disabled = busy = true
     try {
       const r = await (await fetch(`/do/${name}?${F.key}`, {method:'POST', body: name == 'restore' ? mine() : version()?.target || ''})).json()
       said.textContent = r.text || 'Done.'
+      if (name == 'flash' && r.ok) { $('said').hidden = false; $('said').textContent = r.text }  // step 5 goes away now
     } catch { said.textContent = 'That did not work. Is keyrics still running?' }
-    t.disabled = false
+    t.disabled = busy = false
   } else if ('copy' in t.dataset) {
     await navigator.clipboard.writeText(t.closest('p').previousElementSibling.textContent); t.textContent = 'Copied'
   }

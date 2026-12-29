@@ -1,5 +1,5 @@
 """`keyrics gui`: a page in your browser that knows your keyboard and walks you through the setup.
-It is served to this computer only, and never flashes anything itself."""
+It is served to this computer only, and flashes nothing until you press Flash."""
 import contextlib
 import io
 import json
@@ -11,7 +11,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import APP, WINDOWS, __version__, layout
+from . import APP, WINDOWS, __version__, flash, layout
 from .keyboard import MODES, Keyboard, candidates
 
 HERE = Path(__file__).parent
@@ -79,8 +79,8 @@ def act(name):
     return {"ok": ok, "text": said.getvalue().strip()}
 
 
-def layouts(name, target):
-    """Save or restore the layout of this version of a keyboard."""
+def keyboard_job(name, target):
+    """Save or restore the layout of this version of a keyboard, or flash it."""
     version = next((v for b in BOARDS for v in b["versions"] if v["target"] == target), None)
     if not version:
         return {"ok": False, "text": "Choose your keyboard and version first."}
@@ -88,10 +88,13 @@ def layouts(name, target):
         with BUSY:
             if name == "save":
                 return {"ok": True, "text": f"Saved to {layout.save(version)}"}
+            if name == "flash":
+                old = flash.flash(version)
+                return {"ok": True, "text": f"Done. The keyboard comes back by itself in a moment.\nIts old firmware is saved in {old}"}
             left = layout.restore(version)
         return {"ok": True, "text": "Your layout is back." + (
             f" {left} special keys, such as lighting or the maker's own, stayed as the new firmware has them. You can set those in VIA." if left else "")}
-    except layout.Refused as e:
+    except (layout.Refused, flash.Refused) as e:
         return {"ok": False, "text": str(e)}
     except PermissionError:
         from .cli import allow
@@ -108,7 +111,8 @@ class Page(BaseHTTPRequestHandler):
         if self.path.startswith("/state"):
             self.answer(state())
         elif self.path.startswith("/?"):
-            facts = {"boards": BOARDS, "windows": WINDOWS, "version": __version__, "key": self.server.key}
+            facts = {"boards": BOARDS, "windows": WINDOWS, "version": __version__, "key": self.server.key,
+                     "flashable": [v["target"] for b in BOARDS for v in b["versions"] if flash.possible(v)]}
             page = (HERE / "gui.html").read_text("utf-8").replace("/*FACTS*/null", json.dumps(facts).replace("<", "\\u003c"))
             self.send(200, "text/html; charset=utf-8", page.encode())
         else:
@@ -118,9 +122,9 @@ class Page(BaseHTTPRequestHandler):
         if not self.allowed():
             return
         name = self.path.partition("?")[0].removeprefix("/do/")
-        if name in ("save", "restore"):
+        if name in ("save", "restore", "flash"):
             size = min(200, int(self.headers.get("Content-Length") or 0))
-            return self.answer(layouts(name, self.rfile.read(size).decode("utf-8", "replace")))
+            return self.answer(keyboard_job(name, self.rfile.read(size).decode("utf-8", "replace")))
         if name not in ACTIONS:
             return self.send(404, "text/plain", b"")
         self.answer(act(name))

@@ -1,4 +1,5 @@
 import ctypes
+import hashlib
 import importlib.util
 import json
 import os
@@ -13,7 +14,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "host"))
-from keyrics import WINDOWS, gui, keyboard, layout, lyrics, settings  # noqa: E402
+from keyrics import WINDOWS, flash, gui, keyboard, layout, lyrics, settings  # noqa: E402
 from keyrics.audio import BANDS, Hits, Shaper  # noqa: E402
 from keyrics.player import Singer  # noqa: E402
 
@@ -202,6 +203,48 @@ class Layout(unittest.TestCase):
             port.return_value = FakeVia([0] * 150, 0x0D, (5, 15))
             with self.assertRaises(layout.Refused):
                 layout.save(version)
+
+
+class Flash(unittest.TestCase):
+    """dfu-util is played by run() here. Nothing may be written unless every check passed."""
+    VERSION = {"target": "a/b", "usb": "3434:0111", "chip": flash.CHIP, "boot": "stm32-dfu", "file": "a_b_keyrics.bin"}
+    MARK = bytes.fromhex("34341101")
+
+    def go(self, on_board=None, download=None, sums=None, devices=1, reads=True):
+        download = download or b"new" + self.MARK
+        sums = sums or hashlib.sha256(download).hexdigest() + "  a_b_keyrics.bin\n"
+        written = []
+
+        def dfu(*args, ask=False):
+            if "-U" in args:
+                if reads:
+                    Path(args[-1]).write_bytes((on_board if on_board is not None else b"old" + self.MARK).ljust(flash.SIZE, b"\xff"))
+                return ""
+            written.append(Path(args[-1]).read_bytes())
+            return "File downloaded successfully"
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(
+                flash, FOLDER=Path(d), dfu=dfu, possible=lambda v: True, waiting=lambda: devices,
+                fetch=lambda name: sums.encode() if name == "SHA256SUMS" else download):
+            try:
+                return flash.flash(self.VERSION).name.startswith("a_b_original_"), written
+            except flash.Refused:
+                return False, written
+
+    def test_flashes_after_saving_the_old_one(self):
+        self.assertEqual(self.go(), (True, [b"new" + self.MARK]))
+
+    def test_refuses_and_writes_nothing(self):
+        for name, trouble in {"another keyboard": {"on_board": b"other"}, "damaged download": {"sums": "0" * 64 + "  a_b_keyrics.bin\n"},
+                              "wrong download": {"download": b"for another board"}, "not in the list": {"sums": "0" * 64 + "  x.bin\n"},
+                              "two devices": {"devices": 2}, "none": {"devices": 0}, "can't read": {"reads": False}}.items():
+            with self.subTest(name):
+                self.assertEqual(self.go(**trouble), (False, []))
+
+    def test_only_the_chip_we_know(self):
+        with mock.patch.object(flash.shutil, "which", return_value="/usr/bin/dfu-util"):
+            for b in gui.BOARDS:
+                for v in b["versions"]:
+                    self.assertEqual(flash.possible(v), not WINDOWS and v["chip"] == "STM32L432")
 
 
 class Gui(unittest.TestCase):
