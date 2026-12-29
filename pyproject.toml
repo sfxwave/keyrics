@@ -9,7 +9,7 @@ description = "Your keyboard sings along: music bars and live lyrics on the keys
 readme = "README.md"
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 authors = [{ name = "sfxwave" }]
 keywords = ["qmk", "via", "mechanical-keyboard", "rgb", "lyrics", "visualizer", "cava"]
 classifiers = ["Environment :: Console", "Operating System :: POSIX :: Linux", "Topic :: Multimedia :: Sound/Audio"]

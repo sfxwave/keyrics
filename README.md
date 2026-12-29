@@ -12,7 +12,7 @@ It works on QMK keyboards with per-key RGB, with a small program on Linux.
 
 ## Try it now, without flashing anything
 
-You need Linux, Python 3.9+, [cava](https://github.com/karlstav/cava) and `playerctl`. Your package manager has the last two.
+You need Linux, Python 3.11+, [cava](https://github.com/karlstav/cava) and `playerctl`. Your package manager has the last two.
 
 ```sh
 pipx install git+https://github.com/sfxwave/keyrics
