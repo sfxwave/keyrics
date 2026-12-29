@@ -1,13 +1,13 @@
-"""Find a keyboard running keyrics and talk to it over raw HID (the protocol is in keyrics/keyrics.c)."""
+"""Find a keyboard running keyrics and talk to it over raw HID (the protocol is in keyrics/keyrics.h)."""
 import os
 import select
 import time
 from pathlib import Path
 
 from . import WINDOWS
+from .protocol import COMMAND, REPORT_SIZE, Cmd, Mode
 
-CMD = 0xF0
-MODES = {0: "off", 1: "bars", 2: "lyrics"}
+MODES = {m.value: m.name.lower() for m in Mode}
 RAW_HID = b"\x06\x60\xff\x09\x61"  # QMK's raw HID usage page and usage
 OLDEST = 6  # first firmware version with everything used here
 
@@ -86,17 +86,17 @@ class Keyboard:
         self.port.close()
 
     def send(self, *data):
-        self.port.write(bytes([0, *data]).ljust(33, b"\0"))
+        self.port.write(bytes([0, *data]).ljust(1 + REPORT_SIZE, b"\0"))
 
     def ask(self, *data):
         """Send a command that gets a reply. -> the mode the keyboard is in, or None."""
         while self.port.read():
             pass
-        self.send(CMD, *data)
+        self.send(COMMAND, *data)
         end = time.monotonic() + 0.4
         while time.monotonic() < end:
             reply = self.port.read(0.1)
-            if len(reply) >= 4 and reply[0] == CMD and reply[1] == data[0]:
+            if len(reply) >= 4 and reply[0] == COMMAND and reply[1] == data[0]:
                 self.version = reply[3]
                 return reply[2] if reply[2] in MODES else 0
             if reply and reply[0] == 0xFF:  # VIA: unknown command, so no keyrics here
@@ -104,29 +104,29 @@ class Keyboard:
         return None
 
     def status(self):
-        return self.ask(0x02)
+        return self.ask(Cmd.STATUS)
 
     def show(self, mode):
-        return self.ask(0x03, mode) if mode else self.ask(0x04)
+        return self.ask(Cmd.SHOW, mode) if mode else self.ask(Cmd.HIDE)
 
     def bars(self, levels):
         # One empty frame is enough: after 1.5 s without news the keyboard plays its own idle wave.
         silent = not any(levels)
         if not (silent and self.silent):
-            self.send(CMD, 0x01, *levels)
+            self.send(COMMAND, Cmd.LEVELS, *levels)
         self.silent = silent
 
     def word(self, ms, keycodes):
         keycodes = list(keycodes)[:24]
         ms = max(1, min(65535, int(ms)))
-        self.send(CMD, 0x05, ms >> 8, ms & 255, len(keycodes), *keycodes)
+        self.send(COMMAND, Cmd.WORD, ms >> 8, ms & 255, len(keycodes), *keycodes)
 
     def forget_word(self):
-        self.send(CMD, 0x06)
+        self.send(COMMAND, Cmd.FORGET_WORD)
 
     def ripple(self, column, strength):
-        self.send(CMD, 0x11, byte(column * 16), byte(strength), 0, 8, 36)
+        self.send(COMMAND, Cmd.RIPPLE, byte(column * 16), byte(strength), 0, 8, 36)
 
     def look(self, s):
-        self.send(CMD, 0x10, byte(s["white"]), byte(s["floor"]), 1, byte(s["spread"]))
-        self.send(CMD, 0x12, byte(s["words"]), byte(s["words_colour"]), 120)
+        self.send(COMMAND, Cmd.LOOK, byte(s["white"]), byte(s["floor"]), 1, byte(s["spread"]))
+        self.send(COMMAND, Cmd.WORDS_OVER_BARS, byte(s["words"]), byte(s["words_colour"]), 120)

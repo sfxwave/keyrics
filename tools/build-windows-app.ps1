@@ -12,3 +12,4 @@ build/keyrics-check.exe --version
 if ($LASTEXITCODE) { exit 1 }
 $said = (build/keyrics-check.exe song 2>&1 | Out-String)
 if ($said -notmatch "Nothing is playing") { Write-Output $said; exit 1 }
+exit 0  # "Nothing is playing" ended with 1

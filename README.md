@@ -122,7 +122,7 @@ The artist, title, album and length of songs you play go to lrclib.net to find l
 ## How it works
 
 The computer sends 32-byte raw HID reports: 15 bar levels 60 times a second, and each word as it's sung. The keyboard
-draws everything itself. The commands are listed in [`keyrics/keyrics.c`](keyrics/keyrics.c), so other programs can
-use them too. The picture above was drawn on a computer by the same effect code that runs on the keyboard.
+draws everything itself. The commands are in [`keyrics/keyrics.h`](keyrics/keyrics.h), which your own programs
+can include to talk to the keyboard too. The picture above was drawn on a computer by the same effect code that runs on the keyboard.
 
 GPL-2.0-or-later, like QMK.

@@ -3,6 +3,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "host"))
-from keyrics import WINDOWS, flash, gui, keyboard, layout, lyrics, settings  # noqa: E402
+from keyrics import WINDOWS, flash, gui, keyboard, layout, lyrics, protocol, settings  # noqa: E402
 from keyrics.audio import BANDS, Hits, Shaper  # noqa: E402
 from keyrics.player import Singer  # noqa: E402
 
@@ -71,6 +72,15 @@ class Firmware(unittest.TestCase):
         self.assertEqual(self.lit(1, 100)[21], 255)
         self.lit(1, 400)
         self.assertLess(max(self.lit(1, 1500)), 60)
+
+
+class Protocol(unittest.TestCase):
+    def test_header_and_host_agree(self):
+        header = (HERE.parent / "keyrics/keyrics.h").read_text("utf-8")
+        numbers = {n: int(v, 0) for n, v in re.findall(r"^(?:#define|   ) *(KR_\w+) *=? *(\w+)", header, re.M)}
+        self.assertEqual({n[7:]: v for n, v in numbers.items() if n.startswith("KR_CMD_")}, {c.name: c.value for c in protocol.Cmd})
+        self.assertEqual({n[8:]: v for n, v in numbers.items() if n.startswith("KR_SHOW_")}, {m.name: m.value for m in protocol.Mode})
+        self.assertEqual((numbers["KR_COMMAND"], numbers["KR_REPORT_SIZE"], numbers["KR_BANDS"]), (protocol.COMMAND, protocol.REPORT_SIZE, BANDS))
 
 
 class Lyrics(unittest.TestCase):
