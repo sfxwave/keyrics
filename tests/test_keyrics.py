@@ -207,6 +207,16 @@ class Windows(unittest.TestCase):
         self.assertTrue(windows.usb_ids() is not None)
         import soundcard  # noqa: F401
 
+    def test_the_app_moves_in_and_starts(self):
+        from keyrics import windows
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(windows, "APP", True), \
+                mock.patch.object(windows, "HOME", Path(d) / "new" / "keyrics.exe"), mock.patch.object(windows, "RUN_KEY", r"Software\keyrics-test"), \
+                mock.patch.object(windows.subprocess, "Popen") as start:
+            windows.start_at_login()
+            self.assertEqual((Path(d) / "new" / "keyrics.exe").stat().st_size, Path(sys.executable).stat().st_size)
+            self.assertEqual(start.call_args.args[0], [str(windows.HOME), "run"])
+            windows.forget_login()
+
     def test_only_one_runs(self):
         from keyrics import windows
         first = windows.OnlyOne()

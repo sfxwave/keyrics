@@ -4,10 +4,11 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
-from . import WINDOWS, __version__, lyrics, settings
+from . import APP, WINDOWS, __version__, lyrics, settings
 from .audio import Cava, Hits, Shaper
 from .keyboard import MODES, Keyboard, candidates
 from .player import Singer, playing
@@ -277,10 +278,13 @@ def main(argv=None):
     add("setup", cmd_setup, "check everything and start keyrics at login").add_argument("--remove", action="store_true", help="undo it")
     add("gui", cmd_gui, "set everything up in your browser, step by step").add_argument("--no-browser", action="store_true", help="only print the link")
     add("run", cmd_run, "feed the keyboard (setup does this for you)")
+    if argv is None and APP and len(sys.argv) == 1:
+        argv = ["gui"]  # opened with a double click
     args = parser.parse_args(argv)
-    if WINDOWS:
-        windows.console()
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    if threading.current_thread() is threading.main_thread():
+        if WINDOWS:
+            windows.console()
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         args.run(args)
     except KeyboardInterrupt:

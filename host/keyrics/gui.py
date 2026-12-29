@@ -1,17 +1,17 @@
 """`keyrics gui`: a page in your browser that knows your keyboard and walks you through the setup.
 It is served to this computer only, and never flashes anything itself."""
+import contextlib
+import io
 import json
 import secrets
 import shutil
-import subprocess
-import sys
 import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import WINDOWS, __version__
+from . import APP, WINDOWS, __version__
 from .keyboard import MODES, Keyboard
 
 HERE = Path(__file__).parent
@@ -19,6 +19,7 @@ BOARDS = json.loads((HERE / "boards.json").read_text("utf-8"))
 # keyboards in flashing mode show up under the ID of their chip instead of their own
 BOOTLOADERS = {"0483:df11": "stm32-dfu", "342d:dfa0": "wb32-dfu", "03eb:2ff4": "atmel-dfu", "03eb:2045": "lufa-ms",
                "2e8a:0003": "rp2040", "16c0:0478": "halfkay", "3297:0791": "custom"}
+BUSY = threading.Lock()  # one thing at a time
 ACTIONS = {"start": ["setup"], "bars": ["on"], "lyrics": ["on", "lyrics"], "off": ["off"], "song": ["song"]}
 
 
@@ -61,9 +62,20 @@ def state():
 
 
 def act(name):
-    r = subprocess.run([sys.executable, "-m", "keyrics", *ACTIONS[name]], capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", timeout=40, stdin=subprocess.DEVNULL, creationflags=0x08000000 if WINDOWS else 0)
-    return {"ok": r.returncode == 0, "text": (r.stdout + r.stderr).strip()}
+    """Do what `keyrics <name>` does. -> what it says"""
+    from .cli import main
+    said, ok = io.StringIO(), True
+    with BUSY, contextlib.redirect_stdout(said):
+        try:
+            main(ACTIONS[name])
+        except SystemExit as e:
+            ok = not e.code
+            if isinstance(e.code, str):
+                print(e.code)
+        except Exception as e:
+            ok = False
+            print("That didn't work:", e)
+    return {"ok": ok, "text": said.getvalue().strip()}
 
 
 class Page(BaseHTTPRequestHandler):
@@ -85,10 +97,7 @@ class Page(BaseHTTPRequestHandler):
         name = self.path.partition("?")[0].removeprefix("/do/")
         if name not in ACTIONS:
             return self.send(404, "text/plain", b"")
-        try:
-            self.answer(act(name))
-        except subprocess.TimeoutExpired:
-            self.answer({"ok": False, "text": "That took too long. Please try again."})
+        self.answer(act(name))
 
     def allowed(self):
         """Other websites and other users of this computer don't know the key."""
@@ -123,4 +132,9 @@ def serve(open_browser=True):
     print(f"keyrics setup is open in your browser. If it isn't, go to:\n{link}\n\nPress Ctrl+C here when you're done.", flush=True)
     if open_browser:
         threading.Thread(target=webbrowser.open, args=(link,), daemon=True).start()
-    server.serve_forever()
+    if APP:  # there's no terminal to close, so stop once the page has been gone for a while
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        while time.monotonic() - server.seen < 300:
+            time.sleep(5)
+    else:
+        server.serve_forever()

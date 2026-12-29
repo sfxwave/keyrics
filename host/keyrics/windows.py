@@ -1,6 +1,8 @@
 """The Windows side: the sound that is playing, the song, the keyboard and starting at login."""
 import ctypes
+import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -9,7 +11,10 @@ import winreg
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import APP
+
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+HOME = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Programs" / "keyrics" / "keyrics.exe"  # where the app lives
 STOP_EVENT = "Local\\keyrics-stop"
 
 
@@ -156,7 +161,7 @@ def console():
         kernel.SetConsoleMode(out, mode.value | 4)
     for stream in (sys.stdout, sys.stderr):
         if stream:
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            getattr(stream, "reconfigure", dict)(encoding="utf-8", errors="replace")
 
 
 def _kernel():
@@ -197,13 +202,27 @@ def stop_running():
 
 
 def start_at_login():
-    quiet = Path(sys.executable).with_name("pythonw.exe")  # Python without a console window
-    command = [str(quiet if quiet.exists() else sys.executable), "-m", "keyrics", "run"]
+    if not stop_running():
+        sys.exit("An older keyrics is still running. Sign out and in again, then try once more.")
+    if APP:
+        command = [str(HOME), "run"]
+        if Path(sys.executable).resolve() != HOME.resolve():  # so it still starts when the download is deleted
+            HOME.parent.mkdir(parents=True, exist_ok=True)
+            for _ in range(20):
+                try:
+                    shutil.copyfile(sys.executable, HOME)
+                    break
+                except PermissionError:  # the one that just stopped is still closing
+                    time.sleep(0.25)
+            else:
+                sys.exit("Couldn't replace the older keyrics. Sign out and in again, then try once more.")
+    else:
+        quiet = Path(sys.executable).with_name("pythonw.exe")  # Python without a console window
+        command = [str(quiet if quiet.exists() else sys.executable), "-m", "keyrics", "run"]
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
         winreg.SetValueEx(key, "keyrics", 0, winreg.REG_SZ, subprocess.list2cmdline(command))
-    if not stop_running():
-        sys.exit("An older keyrics is still running. Sign out and in again to finish.")
-    subprocess.Popen(command, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+    # the app unpacks itself afresh instead of borrowing files from this one, which may close first
+    subprocess.Popen(command, env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
