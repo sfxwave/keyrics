@@ -1,7 +1,14 @@
+dztech/dz60rgb/v2
+dztech/dz65rgb/v2
 ergodox_ez/glow
+gmmk/gmmk2/p96/ansi
+gmmk/gmmk2/p96/iso
 idobao/id67
 idobao/id80/v3/ansi
 idobao/id87/v2
+kbdfans/kbd67/mkiirgb/v2
 kbdfans/kbd75rgb
+keychron/q1v1/ansi_encoder
+keychron/q1v1/iso_encoder
 splitkb/halcyon/kyria/rev4
 system76/launch_1

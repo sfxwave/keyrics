@@ -2,4 +2,4 @@
 import sys
 
 WINDOWS = sys.platform == "win32"
-__version__ = "0.2.0"
+__version__ = "0.2.1"
