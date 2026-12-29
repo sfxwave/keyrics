@@ -11,8 +11,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import APP, WINDOWS, __version__
-from .keyboard import MODES, Keyboard
+from . import APP, WINDOWS, __version__, layout
+from .keyboard import MODES, Keyboard, candidates
 
 HERE = Path(__file__).parent
 BOARDS = json.loads((HERE / "boards.json").read_text("utf-8"))
@@ -45,7 +45,8 @@ def plugged_in(ids):
 
 def state():
     ids = usb_ids()
-    out = {"found": plugged_in(ids), "boot": sorted({BOOTLOADERS[i] for i in ids if i in BOOTLOADERS}), "ready": None,
+    out = {"found": plugged_in(ids), "saved": [v["target"] for b in BOARDS for v in b["versions"] if v["usb"] in ids and layout.saved(v)],
+           "boot": sorted({BOOTLOADERS[i] for i in ids if i in BOOTLOADERS}), "ready": None,
            "missing": [] if WINDOWS else [n for n in ("cava", "playerctl") if not shutil.which(n)]}
     try:
         kb = Keyboard.find()
@@ -78,6 +79,28 @@ def act(name):
     return {"ok": ok, "text": said.getvalue().strip()}
 
 
+def layouts(name, target):
+    """Save or restore the layout of this version of a keyboard."""
+    version = next((v for b in BOARDS for v in b["versions"] if v["target"] == target), None)
+    if not version:
+        return {"ok": False, "text": "Choose your keyboard and version first."}
+    try:
+        with BUSY:
+            if name == "save":
+                return {"ok": True, "text": f"Saved to {layout.save(version)}"}
+            left = layout.restore(version)
+        return {"ok": True, "text": "Your layout is back." + (
+            f" {left} special keys, such as lighting or the maker's own, stayed as the new firmware has them. You can set those in VIA." if left else "")}
+    except layout.Refused as e:
+        return {"ok": False, "text": str(e)}
+    except PermissionError:
+        from .cli import allow
+        mine = [c for c in candidates() if c[2] == version["usb"]]
+        return {"ok": False, "text": "Your user may not talk to the keyboard yet. Run this in a terminal, then try again:\n\n" + allow(mine)}
+    except (OSError, ValueError, KeyError) as e:
+        return {"ok": False, "text": f"That didn't work: {e}"}
+
+
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():
@@ -95,6 +118,9 @@ class Page(BaseHTTPRequestHandler):
         if not self.allowed():
             return
         name = self.path.partition("?")[0].removeprefix("/do/")
+        if name in ("save", "restore"):
+            size = min(200, int(self.headers.get("Content-Length") or 0))
+            return self.answer(layouts(name, self.rfile.read(size).decode("utf-8", "replace")))
         if name not in ACTIONS:
             return self.send(404, "text/plain", b"")
         self.answer(act(name))

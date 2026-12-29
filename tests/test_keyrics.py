@@ -13,7 +13,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "host"))
-from keyrics import WINDOWS, gui, keyboard, lyrics, settings  # noqa: E402
+from keyrics import WINDOWS, gui, keyboard, layout, lyrics, settings  # noqa: E402
 from keyrics.audio import BANDS, Hits, Shaper  # noqa: E402
 from keyrics.player import Singer  # noqa: E402
 
@@ -153,6 +153,55 @@ class Host(unittest.TestCase):
         self.assertTrue(all(len(s) == 33 for s in sent))
         self.assertEqual(sent[0][1:6], bytes([0xF0, 5, 255, 255, 24]))
         self.assertEqual(len(sent), 5)  # silence is sent once, or the idle wave would never start
+
+
+class FakeVia:
+    """A keyboard with VIA. Another program's replies arrive in between, as they do for real."""
+    def __init__(self, keys, protocol, shape):
+        self.keys, self.protocol, (self.rows, self.cols) = list(keys), protocol, shape
+        self.replies = []
+
+    def write(self, report):
+        d = bytearray(report[1:])
+        self.replies.append(bytes([0xF0, 2]) + bytes(30))
+        if d[0] == 0x01:
+            d[1:3] = self.protocol.to_bytes(2, "big")
+        elif d[0] == 0x11:
+            d[1] = len(self.keys) // (self.rows * self.cols)
+        elif d[0] == 0x12:
+            raw, at = b"".join(k.to_bytes(2, "big") for k in self.keys), d[1] << 8 | d[2]
+            d[4:4 + d[3]] = raw[at:at + d[3]]
+        elif d[0] == 0x05:
+            self.keys[(d[1] * self.rows + d[2]) * self.cols + d[3]] = d[4] << 8 | d[5]
+        elif d[0] == 0x14:
+            d[4:6] = (0x80 + d[3]).to_bytes(2, "big")
+        self.replies.append(bytes(d))
+
+    def read(self, wait=0):
+        return self.replies.pop(0) if self.replies else b""
+
+    def close(self):
+        pass
+
+
+class Layout(unittest.TestCase):
+    def test_there_and_back(self):
+        version = {"target": "t", "usb": "1234:5678", "rows": 5, "cols": 15, "knobs": 1}
+        stock = [4 + i % 90 for i in range(150)]
+        stock[3], stock[20], stock[149] = 0x7E02, 0x7828, 0x5221  # the maker's own key, a lighting key, a layer key
+        old, new = FakeVia(stock, 0x0C, (5, 15)), FakeVia([0x2A] * 150, 0x0D, (5, 15))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(layout, "FOLDER", Path(d) / "l"), \
+                mock.patch.object(layout, "candidates", return_value=[("p", "n", "1234:5678")]), mock.patch.object(layout, "Port") as port:
+            port.return_value = old
+            layout.save(version)
+            port.return_value = new
+            self.assertEqual(layout.restore(version), 2)
+            self.assertEqual([i for i in range(150) if new.keys[i] != stock[i]], [3, 20])
+            with self.assertRaises(layout.Refused):
+                layout.restore({**version, "target": "other"})
+            port.return_value = FakeVia([0] * 150, 0x0D, (5, 15))
+            with self.assertRaises(layout.Refused):
+                layout.save(version)
 
 
 class Gui(unittest.TestCase):

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Write host/keyrics/boards.json, the keyboards `keyrics gui` knows, from QMK's own data.
-    tools/boards.py ~/qmk_firmware            needs `pip install hjson`
+    tools/boards.py ~/qmk_firmware            needs what QMK itself needs
     tools/boards.py --targets                 every firmware to build, one per line
 Only add a board after ./build-firmware.sh works for it. Leave out names sold with several different chips inside
 (RK61, GK61, K667...) unless the USB ID or the bootloader tells them apart: the wrong firmware can kill a keyboard."""
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -63,25 +64,15 @@ def label(path):
     return ", ".join(out)
 
 
-def data(root, folder):
-    import hjson
-    info, path = {}, root
-    for part in folder.relative_to(root).parts:
-        path = path / part
-        for name in ("info.json", "keyboard.json"):
-            if (path / name).exists():
-                new = hjson.loads((path / name).read_text())
-                usb = {**info.get("usb", {}), **new.get("usb", {})}
-                info.update(new)
-                info["usb"] = usb
-    return info
-
-
 def main():
     if sys.argv[1] == "--targets":
         print(*(v["target"] for b in json.loads(OUT.read_text()) for v in b["versions"]), sep="\n")
         return
     root = Path(sys.argv[1]).expanduser() / "keyboards"
+    os.environ.setdefault("ORIG_CWD", os.getcwd())
+    os.chdir(root.parent)
+    sys.path.insert(0, "lib/python")
+    from qmk.info import info_json
     boards = []
     for maker, stock, enter, models in MAKERS:
         for name, folders in models.items():
@@ -89,12 +80,15 @@ def main():
             for f in folders:
                 for k in sorted((root / f).rglob("keyboard.json")):
                     target = str(k.parent.relative_to(root))
-                    info = data(root, k.parent)
-                    if target in SKIP or "rgb_matrix" not in info or info["bootloader"] == "lufa-ms":  # steps not checked yet
+                    if target in SKIP:
+                        continue
+                    info = info_json(target)
+                    if "rgb_matrix" not in info or info["bootloader"] == "lufa-ms":  # steps not checked yet
                         continue
                     usb = info["usb"]
                     versions.append({"target": target, "usb": f"{usb['vid'][2:]}:{usb['pid'][2:]}".lower(), "boot": info["bootloader"],
-                                     "chip": info["processor"], "label": label(target.removeprefix(f)),
+                                     "chip": info["processor"], "rows": info["matrix_size"]["rows"], "cols": info["matrix_size"]["cols"],
+                                     "knobs": len(info.get("encoder", {}).get("rotary", [])), "label": label(target.removeprefix(f)),
                                      "file": target.replace("/", "_") + "_keyrics." + ("uf2" if info["bootloader"] in ("rp2040", "tinyuf2") else
                                                                                          "hex" if info["bootloader"] in ("atmel-dfu", "halfkay") else "bin")})
             if versions:

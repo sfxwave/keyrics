@@ -36,7 +36,9 @@ label { display:block; margin-bottom:12px } input { accent-color:var(--accent) }
 <div id="steps" hidden>
 <section id="s2"><div class="n">2</div><div><h2>Save your way back</h2>
   <p>Flashing replaces your keyboard's firmware and can reset your layout.</p>
-  <p>If you use VIA, open <a href="https://usevia.app" target="_blank" rel="noreferrer">usevia.app</a> and save your layout to a file. <span id="stock"></span></p>
+  <p><button data-do="save">Save my layout</button></p><pre id="save-said" role="status" hidden></pre>
+  <p class="dim">Macros aren't included. If you have any, or saving doesn't work, use <a href="https://usevia.app" target="_blank" rel="noreferrer">usevia.app</a> to save your layout to a file.</p>
+  <p id="stock"></p>
   <label><input type="checkbox" id="saved"> I've saved my layout and know where to get the original firmware</label></div></section>
 <section id="s3"><div class="n">3</div><div><h2>Download the firmware</h2>
   <p><a class="button main" id="get">Download</a></p><p class="dim" id="file"></p></div></section>
@@ -48,6 +50,7 @@ label { display:block; margin-bottom:12px } input { accent-color:var(--accent) }
 <section id="s6"><div class="n" id="last">2</div><div><h2>Play some music</h2>
   <p id="ready" role="status"></p><div id="missing"></div>
   <div class="row"><button class="main" data-do="start">Start keyrics</button><button data-do="bars">Bars</button><button data-do="lyrics">Lyrics</button><button data-do="off">Off</button></div>
+  <p id="back" hidden><button data-do="restore">Put my saved layout back</button></p>
   <pre id="said" role="status" hidden></pre></div></section>
 <p class="dim">Something wrong, or your keyboard isn't here? <a href="https://github.com/sfxwave/keyrics/issues" target="_blank" rel="noreferrer">Tell us</a>, or <a href="https://github.com/sfxwave/keyrics#put-it-on-your-keyboard" target="_blank" rel="noreferrer">build the firmware yourself</a>.</p>
 </main>
@@ -61,6 +64,8 @@ $('board').innerHTML = '<option value="">Choose your keyboard</option>' + F.boar
 const board = () => F.boards[$('board').value]
 const version = () => board()?.versions[$('version').value]
 const text = (id, words, kind='') => { if ($(id).textContent !== words) $(id).textContent = words; $(id).className = kind }
+
+const mine = () => (now.saved || []).find(t => t == version()?.target) || (now.saved?.length == 1 ? now.saved[0] : '')
 
 function versions() {
   const b = board(), mine = now.found.find(f => f[0] == $('board').value)
@@ -121,7 +126,7 @@ function draw() {
   }
   text('ready', ready ? `${ready.name} is ready. Showing now: ${ready.mode}.` : now.locked ? "keyrics can't open the keyboard yet. Press Start and it tells you how to allow it." : 'This works once your keyboard has the new firmware.', ready ? 'good' : 'dim')
   $('missing').innerHTML = now.missing.length ? `<p class="warn">Please install ${now.missing.join(' and ')} with your package manager first.</p>` : ''
-  document.querySelectorAll('[data-do]').forEach(x => x.disabled = false)
+  $('back').hidden = !ready || !mine()
 }
 
 async function look() {
@@ -134,9 +139,13 @@ $('version').onchange = $('saved').onchange = draw
 document.onclick = async e => {
   const t = e.target
   if (t.dataset.do) {
-    $('said').hidden = false; $('said').textContent = 'One moment...'
-    try { $('said').textContent = (await (await fetch(`/do/${t.dataset.do}?${F.key}`, {method:'POST'})).json()).text || 'Done.' }
-    catch { $('said').textContent = 'That did not work. Is keyrics gui still running?' }
+    const name = t.dataset.do, said = $(name == 'save' ? 'save-said' : 'said')
+    said.hidden = false; said.textContent = 'One moment...'; t.disabled = true
+    try {
+      const r = await (await fetch(`/do/${name}?${F.key}`, {method:'POST', body: name == 'restore' ? mine() : version()?.target || ''})).json()
+      said.textContent = r.text || 'Done.'
+    } catch { said.textContent = 'That did not work. Is keyrics still running?' }
+    t.disabled = false
   } else if ('copy' in t.dataset) {
     await navigator.clipboard.writeText(t.closest('p').previousElementSibling.textContent); t.textContent = 'Copied'
   }

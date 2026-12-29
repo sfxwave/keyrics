@@ -197,6 +197,13 @@ def cmd_set(args):
             print(f"{name:13} {values[name]:<6} {what} ({low} to {high}, normally {default})")
 
 
+def allow(boards):
+    """The command that lets this user open these keyboards."""
+    rules = "\n".join(sorted({'KERNEL=="hidraw*", ATTRS{idVendor}=="%s", ATTRS{idProduct}=="%s", TAG+="uaccess"' % tuple(i.split(":"))
+                              for _, _, i in boards}))
+    return f"sudo tee {RULES} <<'EOF'\n{rules}\nEOF\nsudo udevadm control --reload && sudo udevadm trigger"
+
+
 def cmd_gui(args):
     from .gui import serve
     serve(not args.no_browser)
@@ -221,11 +228,7 @@ def cmd_setup(args):
     try:
         kb = Keyboard.find()
     except PermissionError:
-        rules = "\n".join(sorted({'KERNEL=="hidraw*", ATTRS{idVendor}=="%s", ATTRS{idProduct}=="%s", TAG+="uaccess"' % tuple(i.split(":"))
-                                  for _, _, i in boards}))
-        print("Your user may not talk to the keyboard yet. Run this once, then `keyrics setup` again:\n")
-        print(f"sudo tee {RULES} <<'EOF'\n{rules}\nEOF\nsudo udevadm control --reload && sudo udevadm trigger")
-        sys.exit(1)
+        sys.exit("Your user may not talk to the keyboard yet. Run this once, then `keyrics setup` again:\n\n" + allow(boards))
     if not kb:
         names = ", ".join(sorted({name for _, name, _ in boards}))
         sys.exit(f"Found {names}, but without keyrics in the firmware. See the README for how to build it.")
