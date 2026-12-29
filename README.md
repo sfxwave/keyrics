@@ -77,7 +77,7 @@ Colour, brightness and fade speed follow your keyboard's normal RGB controls.
 
 | | |
 |---|---|
-| Runs on a real keyboard | An earlier version of this firmware, on a Keychron Q2. **This module version has not been flashed to a keyboard yet.** |
+| Runs on a real keyboard | Keychron Q2 (ANSI, knob): bars, lyrics, typing and VIA |
 | Builds | Keychron Q2 and Q3, GMMK Pro, Corne (crkbd rev4.1), Iris rev8 |
 | Not supported | Split keyboards light up only on the half with the cable. Windows and macOS. Wireless modes. |
 
