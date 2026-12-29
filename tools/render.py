@@ -21,7 +21,7 @@ OUT = 800  # width of the pictures
 W, H, S = 960, 500, 2  # drawn at 2x, then made smaller
 U, KX, KY = 53, 56, 196
 BG, CASE, CAP = (13, 12, 20), (27, 25, 38), (38, 36, 52)
-WORDS = [(1, 1.8, "keyrics"), (4, .9, "your"), (5, .9, "keyboard"), (6, .9, "sings"), (7, 1.6, "along"), (9, 1.8, "keyrics")]
+WORDS = [(8, .9, "with"), (9, .9, "lyrics"), (10, 1.3, "too")]  # first the bars alone
 
 
 def firmware():
@@ -47,8 +47,8 @@ def music(t):
     kick, snare = math.exp(-5 * beat), math.exp(-6 * beat) * (int(t / BEAT) % 2)
     out = []
     for b in range(15):
-        level = kick * math.exp(-(b / 2.2) ** 2) * 1.0 + snare * math.exp(-((b - 8) / 3) ** 2) * .75
-        level += (.30 + .26 * math.sin(2 * math.pi * (t / (BEAT * 4) * (1 + b % 3) + b * .37))) * (.55 + .45 * math.exp(-3 * (t / BEAT * 2 % 1)))
+        level = kick * math.exp(-(b / 2.6) ** 2) * .9 + snare * math.exp(-((b - 8) / 3) ** 2) * .7
+        level += (.46 + .34 * math.sin(2 * math.pi * (t / (BEAT * 4) * (1 + b % 3) + b * .37))) * (.62 + .38 * math.exp(-3 * (t / BEAT * 2 % 1)))
         out.append(max(0, min(255, int(level * 235))))
     return bytes(out)
 
@@ -94,17 +94,18 @@ def main(font_path):
             shown = label if label.isascii() else ""
             ink = (255, 255, 255) if max(c) > 110 else (122, 118, 146)
             d.text((a + (w * U / 2 - 1) * S, b + (U / 2 - 3) * S), shown, font=small, fill=ink, anchor="mm")
-        # the name lights up with its keys
+        # the name moves with the bars under it
         text = Image.new("RGB", im.size)
         d = ImageDraw.Draw(text)
         for x, c in letters:
-            on = colour[led[c]]
-            power = max(on) / 255
-            d.text((x, 30 * S), c, font=big, fill=tuple(int(70 + (max(v, 90) - 70) * power) for v in on))
+            at = (x + big.getlength(c) / 2) / S
+            under = [v for (kx, _, w, _), v in zip(keys, colour) if KX + kx * U <= at < KX + (kx + w) * U]
+            on, power = max(under, key=max), sum(max(v) for v in under) / 255 / len(under)
+            d.text((x, 30 * S), c, font=big, fill=tuple(int(110 + (v * .7 + 76 - 110) * min(1, power * 1.3)) for v in on))
         im = ImageChops.lighter(im, text)
         halo = text.resize((W // 2, H // 2)).filter(ImageFilter.GaussianBlur(7)).resize(im.size)
         im = ImageChops.add(im, halo.point(lambda v: int(v * .45)))
-        ImageDraw.Draw(im).text((W * S / 2, 156 * S), "your keyboard sings along", font=tag, fill=(170, 166, 196), anchor="mm")
+        ImageDraw.Draw(im).text((W * S / 2, 156 * S), "a music visualiser for your keyboard", font=tag, fill=(170, 166, 196), anchor="mm")
         return im.resize((OUT, OUT * H // W), Image.LANCZOS)
 
     frames, step = [], 10
@@ -124,7 +125,7 @@ def main(font_path):
                 fw.ripple(16, 190)
             if lap:
                 frames.append(frame(t))
-    best = frames[round((1 * BEAT + .75) * FPS)]
+    best = max(frames[:total // 2], key=lambda f: sum(f.convert("L").histogram()[60:]))
     best.save(ROOT / "assets/logo.png", optimize=True)
     # one palette for every frame, or the background shimmers
     w, h = best.size
