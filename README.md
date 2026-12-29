@@ -43,6 +43,10 @@ keyrics gui
 This opens a page in your browser that recognises your keyboard, gives you its firmware, and shows the steps for
 exactly that board. It knows more than 50 keyboards from Keychron, Glorious, MonsGeek, Akko, Drop, ZSA, NovelKeys and others.
 
+> [!NOTE]
+> The firmware downloads on that page are being built right now and will be up soon. Until then, `keyrics preview`
+> works, and so does building the firmware yourself as described below.
+
 > [!IMPORTANT]
 > This replaces your keyboard's firmware. First save your layout to a file in VIA or Vial, and get your
 > maker's original firmware and its instructions for entering the bootloader. That's your way back.

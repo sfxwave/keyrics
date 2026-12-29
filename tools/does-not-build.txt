@@ -3,3 +3,5 @@ idobao/id67
 idobao/id80/v3/ansi
 idobao/id87/v2
 kbdfans/kbd75rgb
+splitkb/halcyon/kyria/rev4
+system76/launch_1

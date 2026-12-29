@@ -48,7 +48,7 @@ MAKERS = [
     ("System76", None, ESC, {"Launch": ["system76/launch_1"]}),
 ]
 WORDS = {"ansi": "ANSI (wide, flat Enter)", "iso": "ISO (tall Enter)", "jis": "JIS (Japanese)", "encoder": "with a knob"}
-SKIP = set((Path(__file__).parent / "too-big.txt").read_text().split())
+SKIP = set((Path(__file__).parent / "does-not-build.txt").read_text().split())
 
 
 def label(path):

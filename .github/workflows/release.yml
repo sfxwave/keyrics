@@ -36,7 +36,7 @@ jobs:
               cp "/qmk/$file" out/
             else
               tail -30 log
-              echo "::error::$target doesn't build. If it is too big, add it to tools/too-big.txt"
+              echo "::error::$target doesn't build. Add it to tools/does-not-build.txt"
               touch failed
             fi
           done < list
