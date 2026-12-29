@@ -1,4 +1,4 @@
-"""keyrics: your keyboard sings along."""
+"""keyrics: your keyboard as a music visualiser."""
 import argparse
 import shutil
 import signal
@@ -260,7 +260,7 @@ WantedBy=default.target
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="keyrics", description="Your keyboard sings along.")
+    parser = argparse.ArgumentParser(prog="keyrics", description="Your keyboard as a music visualiser.")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True, metavar="command")
 

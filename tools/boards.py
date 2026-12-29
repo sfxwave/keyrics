@@ -34,7 +34,7 @@ MAKERS = [
         "ALT v2": ["drop/alt/v2"], "CTRL v2": ["drop/ctrl/v2"], "SHIFT v2": ["drop/shift/v2"]}),
     ("Drop", None, ESC + " Or hold the button under the space bar.", {"Sense75": ["drop/sense75"]}),
     ("ZSA", "https://configure.zsa.io", ZSA, {
-        "Moonlander": ["zsa/moonlander"], "Voyager": ["zsa/voyager"], "Planck EZ Glow": ["zsa/planck_ez/glow"]}),
+        "Moonlander": ["zsa/moonlander"], "Voyager": ["zsa/voyager"], "Planck EZ Glow": ["zsa/planck_ez/glow"], "ErgoDox EZ Glow": ["ergodox_ez/glow"]}),
     ("foostan", None, "Hold the boot button next to the cable socket on the half you want to flash, and plug that half in. Flash both halves.", {
         "Corne v4.0": ["crkbd/rev4_0/standard"], "Corne v4.1": ["crkbd/rev4_1/standard"]}),
     ("Keebio", "https://docs.keeb.io", "Hold the top left key while you plug in that half, or hold the button on the back of its circuit board "
@@ -46,7 +46,6 @@ MAKERS = [
     ("NovelKeys", None, ESC + BUTTON, {"NK65": ["novelkeys/nk65"], "NK87": ["novelkeys/nk87"]}),
     ("IDOBAO", None, ESC + BUTTON, {"ID67": ["idobao/id67"], "ID75 v2": ["idobao/id75/v2"], "ID80 v3": ["idobao/id80/v3/ansi"], "ID87 v2": ["idobao/id87/v2"]}),
     ("MelGeek", None, ESC + BUTTON, {"Mojo75": ["melgeek/mojo75/rev1"]}),
-    ("System76", None, ESC, {"Launch": ["system76/launch_1"]}),
 ]
 WORDS = {"ansi": "ANSI (wide, flat Enter)", "iso": "ISO (tall Enter)", "jis": "JIS (Japanese)", "encoder": "with a knob"}
 SKIP = set((Path(__file__).parent / "does-not-build.txt").read_text().split())

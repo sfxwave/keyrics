@@ -89,7 +89,7 @@ function versions() {
 
 function flash(v) {
   const file = v.file, path = F.windows ? file : '~/Downloads/' + file, code = c => `<pre>${c}</pre><p><button data-copy>Copy</button></p>`
-  if (v.target.startsWith('zsa/')) return `<p>Open <b>${file}</b> in <a href="https://www.zsa.io/flash" target="_blank" rel="noreferrer">ZSA's flashing app</a> and follow it.</p>`
+  if (/^(zsa|ergodox_ez)\//.test(v.target)) return `<p>Open <b>${file}</b> in <a href="https://www.zsa.io/flash" target="_blank" rel="noreferrer">ZSA's flashing app</a> and follow it.</p>`
   if (v.boot == 'rp2040' || v.boot == 'tinyuf2') return `<p>The keyboard now shows up as a USB drive. Copy <b>${file}</b> onto it. The drive disappears when it's done.</p>`
   if (F.windows) return `<p>Open <a href="https://github.com/qmk/qmk_toolbox/releases/latest" target="_blank" rel="noreferrer">QMK Toolbox</a> and say yes when it offers to install drivers. Open <b>${file}</b>, wait for the yellow line that says a device connected, then press Flash.</p>`
   if (v.boot == 'stm32-dfu') return '<p>Install <b>dfu-util</b> with your package manager, then run:</p>' + code(`sudo dfu-util -a 0 -d 0483:DF11 -s 0x08000000:leave -D ${path}`)
@@ -118,7 +118,8 @@ function draw() {
     text('file', !v ? 'Choose your version in step 1 first.' : !$('saved').checked ? 'Tick the box in step 2 first.' : v.file, 'dim')
     if (ok) $('get').href = `https://github.com/sfxwave/keyrics/releases/download/v${F.version}/${v.file}`
     const wrong = v && now.boot.length && !now.boot.includes(v.boot), right = v && now.boot.includes(v.boot)
-    text('boot', right ? `It's in flashing mode, with the right chip (${CHIPS[v.boot]}).` : wrong ? `Stop: this is a ${now.boot.map(c => CHIPS[c]).join(' and a ')} chip, but this firmware is for ${CHIPS[v.boot] || v.chip}. Don't flash it.`
+    text('boot', right ? `It's in flashing mode, with the right chip (${CHIPS[v.boot]}).` : wrong && now.boot.some(c => CHIPS[c] == CHIPS[v.boot]) ? "Stop: this keyboard is another version, which is flashed in a way we don't know yet. Don't flash it."
+      : wrong ? `Stop: this is a ${now.boot.map(c => CHIPS[c]).join(' and a ')} chip, but this firmware is for ${CHIPS[v.boot] || v.chip}. Don't flash it.`
       : v?.boot == 'tinyuf2' ? 'A USB drive appears when it worked.' : 'Waiting for the keyboard...', right ? 'good' : wrong ? 'warn' : 'dim')
     $('s2').className = $('saved').checked ? 'done' : ''
     $('s4').className = right ? 'done' : ''

@@ -1,13 +1,15 @@
-<p align="center"><img src="assets/keyrics.gif" alt="keyrics: a keyboard whose keys show music bars, and light up the letters of each sung word" width="100%"></p>
+<p align="center"><img src="assets/keyrics.gif" alt="keyrics: music bars moving across the keys of a keyboard, with sung words lighting up their letters" width="100%"></p>
 
-**keyrics turns your keyboard into the stage.** Bars jump to whatever your computer
-is playing, and the letters of every word light up on their keys as it's sung.
+**keyrics turns your keyboard into a music visualiser.** Bars move across your keys to whatever your
+computer is playing, and big hits send ripples through them. If the song has lyrics, it can light up the words too.
 
 It works on QMK keyboards with per-key RGB, with a small program on Linux or Windows.
 
 - **Any music player.** Spotify, a browser tab, mpv: if your computer can see it playing, keyrics can.
-- **Lyrics find themselves.** They come from [LRCLIB](https://lrclib.net), word by word where it has them.
-- **Your board, your layout.** Rows, columns and letters are read from your own keyboard and keymap.
+- **Made to move.** Bass gets extra punch, constant background sound is ignored, and quiet songs fill the keys too.
+- **Your board, your colours.** It fits itself to your rows and columns, and follows your keyboard's colour and brightness.
+- **Lyrics if you want them.** The letters of each word light up as it's sung, over the bars or on their own.
+  They come from [LRCLIB](https://lrclib.net). `keyrics set words 0` leaves just the bars.
 - **It stays a keyboard.** Your keymap, VIA and other lighting effects still work.
 
 ## Try it now, without flashing anything
@@ -47,7 +49,7 @@ keyrics gui
 
 This opens a page in your browser that recognises your keyboard, saves your key layout, gives you the firmware, and
 shows the steps for exactly that board. On Linux it can also flash most Keychron boards for you: it saves the old
-firmware first, and stops if anything doesn't match. It knows more than 50 keyboards from Keychron, Glorious, MonsGeek, Akko, Drop, ZSA, NovelKeys and others.
+firmware first, and stops if anything doesn't match. It knows 58 keyboards from Keychron, Glorious, MonsGeek, Akko, Drop, ZSA, NovelKeys and others.
 
 > [!IMPORTANT]
 > This replaces your keyboard's firmware. First save your layout to a file in VIA or Vial, and get your

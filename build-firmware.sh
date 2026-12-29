@@ -40,7 +40,42 @@ json.dump(keymap, open(path, 'w'), indent=4)
 PY
 [ "${VIA:-yes}" = no ] || printf '\nVIA_ENABLE = yes\n' >> "$out/rules.mk"
 cd "$qmk_home"
-qmk compile -kb "$kb" -km keyrics
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+build() { qmk compile -kb "$kb" -km keyrics 2>&1 | tee "$log"; }
+failed_with() { grep -qE "$1" "$log"; }
+too_big='will not fit in region|firmware is too large'
+
+if ! build; then
+  if failed_with 'exceeds maximum set by DYNAMIC_KEYMAP_LAYER_COUNT|use more EEPROM than is available'; then
+    layers=$(grep -cE '^[[:space:]]*\[[^]]+\][[:space:]]*=[[:space:]]*LAYOUT' "$out/keymap.c" || true)
+    [ "$layers" -gt 0 ] || exit 1
+    echo; echo "Trying again with exactly the $layers layers of this keymap in VIA."
+    printf '\n#undef DYNAMIC_KEYMAP_LAYER_COUNT\n#define DYNAMIC_KEYMAP_LAYER_COUNT %s\n' "$layers" >> "$out/config.h"
+    build || failed_with "$too_big" || exit 1
+  fi
+  # small chips: first let the compiler squeeze, then leave out what this keymap doesn't use
+  if failed_with "$too_big"; then
+    echo; echo "Too big. Trying again with a slower build that makes it smaller."
+    printf '\nLTO_ENABLE = yes\n' >> "$out/rules.mk"
+    build || failed_with "$too_big" || exit 1
+  fi
+  if failed_with "$too_big"; then
+    unused=''
+    leave_out() { grep -qE "$2" "$out/keymap.c" || { printf '%s = no\n' "$1" >> "$out/rules.mk"; unused="$unused $1"; }; }
+    leave_out SPACE_CADET_ENABLE '\b(SC_|KC_LSPO|KC_RSPC)'
+    leave_out GRAVE_ESC_ENABLE '\b(QK_GESC|QK_GRAVE_ESCAPE)'
+    leave_out MAGIC_ENABLE '\b(QK_MAGIC|CL_|AG_|CG_|LAG_|RAG_|LCG_|RCG_|GU_|GE_|BS_|EC_|EH_|NK_)'
+    echo; echo "Still too big. Trying again without:$unused"
+    build || failed_with "$too_big" || exit 1
+  fi
+  if failed_with "$too_big"; then
+    leave_out MOUSEKEY_ENABLE '\b(KC_MS|KC_BTN|KC_WH|KC_ACL|MS_|QK_MOUSE)'
+    echo; echo "Still too big. Trying again without:$unused (so VIA can't give a key a mouse action)"
+    build || { echo; echo "keyrics doesn't fit on this keyboard."; exit 1; }
+  fi
+  ! failed_with '\[ERRORS\]' || exit 1
+fi
 cat <<MSG
 
 Built. Before you flash it:

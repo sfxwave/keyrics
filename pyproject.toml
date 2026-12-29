@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keyrics"
-version = "0.3.0"
-description = "Your keyboard sings along: music bars and live lyrics on the keys of any QMK board with per-key RGB."
+version = "0.3.1"
+description = "A music visualiser on your keyboard: bars that move with your music on QMK boards with per-key RGB, plus live lyrics."
 readme = "README.md"
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ dependencies = [
     "winrt-Windows.Media.Control>=4!10; sys_platform == 'win32'",
 ]
 authors = [{ name = "sfxwave" }]
-keywords = ["qmk", "via", "mechanical-keyboard", "rgb", "lyrics", "visualizer", "cava"]
+keywords = ["qmk", "via", "mechanical-keyboard", "rgb", "visualizer", "music-visualizer", "lyrics", "cava"]
 classifiers = ["Environment :: Console", "Operating System :: POSIX :: Linux", "Operating System :: Microsoft :: Windows", "Topic :: Multimedia :: Sound/Audio"]
 
 [project.urls]
