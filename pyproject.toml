@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keyrics"
+version = "0.1.0"
+description = "Your keyboard sings along: music bars and live lyrics on the keys of any QMK board with per-key RGB."
+readme = "README.md"
+license = "GPL-2.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "sfxwave" }]
+keywords = ["qmk", "via", "mechanical-keyboard", "rgb", "lyrics", "visualizer", "cava"]
+classifiers = ["Environment :: Console", "Operating System :: POSIX :: Linux", "Topic :: Multimedia :: Sound/Audio"]
+
+[project.urls]
+Homepage = "https://github.com/sfxwave/keyrics"
+
+[project.scripts]
+keyrics = "keyrics.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["host"]

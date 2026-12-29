@@ -1,0 +1,19 @@
+{
+    "module_name": "keyrics",
+    "maintainer": "sfxwave",
+    "license": "GPL-2.0-or-later",
+    "url": "https://github.com/sfxwave/keyrics",
+    "features": {
+        "raw": true
+    },
+    "keycodes": [
+        {
+            "key": "KEYRICS_BARS",
+            "aliases": ["KR_BARS"]
+        },
+        {
+            "key": "KEYRICS_LYRICS",
+            "aliases": ["KR_LYRC"]
+        }
+    ]
+}

@@ -1,0 +1,26 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python tests/test_keyrics.py
+      - run: pip install . && keyrics --version
+  firmware:
+    runs-on: ubuntu-latest
+    container: ghcr.io/qmk/qmk_cli
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config --global --add safe.directory '*'
+          git clone -q --depth 1 --recurse-submodules --shallow-submodules https://github.com/qmk/qmk_firmware /qmk
+          QMK_HOME=/qmk ./build-firmware.sh keychron/q2/ansi_encoder
