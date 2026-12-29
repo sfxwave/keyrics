@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     container: ghcr.io/qmk/qmk_cli
     strategy:
+      fail-fast: false
       matrix:
         part: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
@@ -31,9 +32,15 @@ jobs:
               print(v["target"], v["file"])
           PY
           while read -r target file; do
-            QMK_HOME=/qmk ./build-firmware.sh "$target" </dev/null
-            cp "/qmk/$file" out/
+            if QMK_HOME=/qmk ./build-firmware.sh "$target" </dev/null >log 2>&1; then
+              cp "/qmk/$file" out/
+            else
+              tail -30 log
+              echo "::error::$target doesn't build. If it is too big, add it to tools/too-big.txt"
+              touch failed
+            fi
           done < list
+          [ ! -e failed ]
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-${{ matrix.part }}

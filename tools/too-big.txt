@@ -1,0 +1,5 @@
+ergodox_ez/glow
+idobao/id67
+idobao/id80/v3/ansi
+idobao/id87/v2
+kbdfans/kbd75rgb
