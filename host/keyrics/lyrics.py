@@ -9,10 +9,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import __version__
+from . import WINDOWS, __version__
 
-CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "keyrics"
-OWN = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "keyrics" / "lyrics"
+CACHE = Path(os.environ.get("LOCALAPPDATA" if WINDOWS else "XDG_CACHE_HOME") or Path.home() / ".cache") / "keyrics"
+OWN = Path(os.environ.get("APPDATA" if WINDOWS else "XDG_DATA_HOME") or Path.home() / ".local/share") / "keyrics" / "lyrics"
 API = "https://lrclib.net/api/"
 
 LINE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
@@ -124,9 +124,9 @@ def look_up(artist, title, album, length):
 
 def find(artist, title, album="", length=0, online=True):
     """-> words, or None if they couldn't be looked up now (offline)."""
-    own = OWN / (f"{artist} - {title}".replace("/", "_") + ".lrc")
+    own = OWN / (re.sub(r'[<>:"/\\|?*]' if WINDOWS else "/", "_", f"{artist} - {title}") + ".lrc")
     if own.is_file():
-        return parse_lrc(own.read_text(errors="replace"), length)
+        return parse_lrc(own.read_text("utf-8", errors="replace"), length)
     key = json.dumps([artist, title, album, round(length)]).lower()
     cached = CACHE / (hashlib.sha256(key.encode()).hexdigest()[:32] + ".json")
     try:

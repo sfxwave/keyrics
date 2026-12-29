@@ -1,10 +1,10 @@
-"""Follow whatever is playing (MPRIS, through playerctl) and know which word is being sung."""
+"""Follow whatever is playing (through playerctl, or the media controls on Windows) and know which word is being sung."""
 import bisect
 import subprocess
 import threading
 import time
 
-from . import lyrics
+from . import WINDOWS, lyrics
 
 FIELDS = ("playerName", "status", "position", "artist", "title", "album", "mpris:length")
 FORMAT = "\t".join("{{%s}}" % f for f in FIELDS)
@@ -28,6 +28,10 @@ def playing():
             continue
         players.append(p)
     return max(players, key=lambda p: p["status"] == "Playing", default=None)
+
+
+if WINDOWS:
+    from .windows import playing  # noqa: F811
 
 
 class Singer:

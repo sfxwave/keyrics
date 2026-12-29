@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:,">
+<title>keyrics setup</title>
+<style>
+:root { color-scheme: dark; --bg:#121016; --key:#1e1b25; --edge:#332e3e; --text:#efecf5; --dim:#a79fb6; --accent:#b7a1ff; --good:#8fdcae; --warn:#f3c677 }
+* { box-sizing: border-box }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 system-ui, "Segoe UI", sans-serif }
+main { max-width:720px; margin:0 auto; padding:40px 20px 96px }
+h1 { font-size:26px; margin:0; letter-spacing:-.01em } h2 { font-size:18px; margin:0 0 6px }
+p { margin:0 0 12px } .dim { color:var(--dim) } a { color:var(--accent) }
+#bars { display:flex; gap:4px; align-items:flex-end; height:44px; margin:0 0 20px }
+#bars i { flex:1; border-radius:4px; background:hsl(calc(240 + var(--n)*7) 80% 68%); height:calc(18% + var(--h)*1%) }
+section { display:grid; grid-template-columns:40px 1fr; gap:16px; padding:24px 0; border-top:1px solid var(--edge) }
+.n { width:36px; height:36px; border-radius:8px; background:var(--key); border:1px solid var(--edge); border-bottom-width:3px; display:grid; place-items:center; font-weight:600 }
+.done .n { background:var(--good); color:#10271a; border-color:var(--good) }
+button, .button, select { font:inherit; color:var(--text); background:var(--key); border:1px solid var(--edge); border-bottom-width:3px; border-radius:8px; padding:8px 14px; cursor:pointer; text-decoration:none; display:inline-block }
+select { width:100%; margin-bottom:12px } button:hover, .button:hover { border-color:var(--accent) }
+.main { background:var(--accent); color:#1b1330; border-color:var(--accent); font-weight:600 }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+pre { background:var(--key); border-radius:8px; padding:12px; overflow:auto; white-space:pre-wrap; word-break:break-word; margin:0 0 8px; font-size:14px }
+.good { color:var(--good) } .warn { color:var(--warn) } .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px }
+label { display:block; margin-bottom:12px } input { accent-color:var(--accent) } [hidden] { display:none !important }
+@media (max-width:480px) { section { grid-template-columns:1fr } }
+</style>
+<main>
+<div id="bars" aria-hidden="true"></div>
+<h1>Set up keyrics</h1>
+<p class="dim" id="intro">Plug your keyboard in with its cable. This page never flashes anything by itself.</p>
+<section id="s1"><div class="n">1</div><div><h2>Your keyboard</h2>
+  <p id="found" role="status">Looking...</p>
+  <select id="board" aria-label="Keyboard"></select>
+  <div id="ask"><p id="why" class="dim"></p><select id="version" aria-label="Version"></select></div></div></section>
+<div id="steps" hidden>
+<section id="s2"><div class="n">2</div><div><h2>Save your way back</h2>
+  <p>Flashing replaces your keyboard's firmware and can reset your layout.</p>
+  <p>If you use VIA, open <a href="https://usevia.app" target="_blank" rel="noreferrer">usevia.app</a> and save your layout to a file. <span id="stock"></span></p>
+  <label><input type="checkbox" id="saved"> I've saved my layout and know where to get the original firmware</label></div></section>
+<section id="s3"><div class="n">3</div><div><h2>Download the firmware</h2>
+  <p><a class="button main" id="get">Download</a></p><p class="dim" id="file"></p></div></section>
+<section id="s4"><div class="n">4</div><div><h2>Put the keyboard in flashing mode</h2>
+  <p id="enter"></p><p class="dim">It stops typing and its lights go out. That's normal.</p><p id="boot" role="status"></p></div></section>
+<section id="s5"><div class="n">5</div><div><h2>Flash it</h2><div id="flash"></div>
+  <p class="dim">Don't unplug it until it's done. If it doesn't come back, repeat step 4 and flash again, or flash the original firmware.</p></div></section>
+</div>
+<section id="s6"><div class="n" id="last">2</div><div><h2>Play some music</h2>
+  <p id="ready" role="status"></p><div id="missing"></div>
+  <div class="row"><button class="main" data-do="start">Start keyrics</button><button data-do="bars">Bars</button><button data-do="lyrics">Lyrics</button><button data-do="off">Off</button></div>
+  <pre id="said" role="status" hidden></pre></div></section>
+<p class="dim">Something wrong, or your keyboard isn't here? <a href="https://github.com/sfxwave/keyrics/issues" target="_blank" rel="noreferrer">Tell us</a>, or <a href="https://github.com/sfxwave/keyrics#put-it-on-your-keyboard" target="_blank" rel="noreferrer">build the firmware yourself</a>.</p>
+</main>
+<script>
+const F = /*FACTS*/null, $ = id => document.getElementById(id)
+const CHIPS = {'stm32-dfu':'STM32','wb32-dfu':'WB32','atmel-dfu':'ATmega32U4','lufa-ms':'ATmega32U4','rp2040':'RP2040','halfkay':'Teensy','custom':'ZSA'}
+let now = {found:[], boot:[], missing:[]}, picked = false, last = ''
+$('bars').innerHTML = [30,55,80,64,42,58,90,70,48,36,62,82,54,34,20].map((h,n) => `<i style="--h:${h};--n:${n}"></i>`).join('')
+$('board').innerHTML = '<option value="">Choose your keyboard</option>' + F.boards.map((b,i) => `<option value="${i}">${b.name}</option>`).join('')
+
+const board = () => F.boards[$('board').value]
+const version = () => board()?.versions[$('version').value]
+const text = (id, words, kind='') => { if ($(id).textContent !== words) $(id).textContent = words; $(id).className = kind }
+
+function versions() {
+  const b = board(), mine = now.found.find(f => f[0] == $('board').value)
+  if (!b) return
+  let list = mine ? mine[1] : b.versions.map((_, i) => i)
+  const boot = now.boot.length == 1 && list.filter(i => b.versions[i].boot == now.boot[0])   // the real chip settles it
+  if (boot && boot.length) list = boot
+  const old = $('version').value, html = (list.length > 1 ? '<option value="">Choose your version</option>' : '') +
+    list.map(i => `<option value="${i}">${b.versions[i].label || 'standard'}</option>`).join('')
+  if ($('version').dataset.html != html) {
+    $('version').innerHTML = $('version').dataset.html = html
+    if (list.length > 1) $('version').value = list.includes(+old) && old !== '' ? old : ''
+  }
+  $('ask').hidden = list.length < 2 || !!now.ready
+  $('board').hidden = !!now.ready
+  const chips = new Set(list.map(i => b.versions[i].boot)).size > 1
+  text('why', chips ? "These look the same over USB but have different chips inside. Not sure which is yours? Do step 4 first: this page then sees the chip and hides the wrong ones."
+    : mine ? "These look the same over USB, so please check the label or the maker's page. " : "Which one is yours?", 'dim')
+}
+
+function flash(v) {
+  const file = v.file, path = F.windows ? file : '~/Downloads/' + file, code = c => `<pre>${c}</pre><p><button data-copy>Copy</button></p>`
+  if (v.target.startsWith('zsa/')) return `<p>Open <b>${file}</b> in <a href="https://www.zsa.io/flash" target="_blank" rel="noreferrer">ZSA's flashing app</a> and follow it.</p>`
+  if (v.boot == 'rp2040' || v.boot == 'tinyuf2') return `<p>The keyboard now shows up as a USB drive. Copy <b>${file}</b> onto it. The drive disappears when it's done.</p>`
+  if (F.windows) return `<p>Open <a href="https://github.com/qmk/qmk_toolbox/releases/latest" target="_blank" rel="noreferrer">QMK Toolbox</a> and say yes when it offers to install drivers. Open <b>${file}</b>, wait for the yellow line that says a device connected, then press Flash.</p>`
+  if (v.boot == 'stm32-dfu') return '<p>Install <b>dfu-util</b> with your package manager, then run:</p>' + code(`sudo dfu-util -a 0 -d 0483:DF11 -s 0x08000000:leave -D ${path}`)
+  if (v.boot == 'wb32-dfu') return '<p>Install <a href="https://github.com/WestberryTech/wb32-dfu-updater" target="_blank" rel="noreferrer">wb32-dfu-updater</a>, then run:</p>' + code(`sudo wb32-dfu-updater_cli -t -s 0x08000000 -D ${path}`)
+  return '<p>Install <b>dfu-programmer</b> with your package manager, then run:</p>' + code(`sudo dfu-programmer atmega32u4 erase --force && sudo dfu-programmer atmega32u4 flash --force ${path} && sudo dfu-programmer atmega32u4 reset`)
+}
+
+function draw() {
+  const ready = now.ready, first = now.found[0]
+  if (!picked && first && $('board').value === '') $('board').value = first[0]
+  versions()
+  const b = board(), v = version(), here = now.found.some(f => f[0] == $('board').value)
+  if (ready) text('found', ready.name + ' already has keyrics on it.', 'good')
+  else if (here) text('found', 'Found your ' + b.name + '.', 'good')
+  else if (b && now.boot.length) text('found', 'Your keyboard is in flashing mode.', 'good')
+  else if (b) text('found', "This keyboard isn't plugged in, or it has different insides from the one we know. If it is plugged in with its cable, stop here and don't flash it.", 'warn')
+  else text('found', "No keyboard we know is plugged in. Some look alike but have other chips, so only choose yours if you're sure.", 'warn')
+  $('steps').hidden = !!ready || !b
+  $('last').textContent = $('steps').hidden ? 2 : 6
+  $('s1').className = ready || here ? 'done' : ''
+  if (b) {
+    $('stock').innerHTML = b.stock ? `The original firmware is on <a href="${b.stock}" target="_blank" rel="noreferrer">the maker's page</a>.` : "Get the original firmware from the maker's website or support."
+    text('enter', b.enter)
+    const ok = v && $('saved').checked
+    $('get').hidden = !ok
+    text('file', !v ? 'Choose your version in step 1 first.' : !$('saved').checked ? 'Tick the box in step 2 first.' : v.file, 'dim')
+    if (ok) $('get').href = 'https://github.com/sfxwave/keyrics/releases/latest/download/' + v.file
+    const wrong = v && now.boot.length && !now.boot.includes(v.boot), right = v && now.boot.includes(v.boot)
+    text('boot', right ? `It's in flashing mode, with the right chip (${CHIPS[v.boot]}).` : wrong ? `Stop: this is a ${now.boot.map(c => CHIPS[c]).join(' and a ')} chip, but this firmware is for ${CHIPS[v.boot] || v.chip}. Don't flash it.`
+      : v?.boot == 'tinyuf2' ? 'A USB drive appears when it worked.' : 'Waiting for the keyboard...', right ? 'good' : wrong ? 'warn' : 'dim')
+    $('s2').className = $('saved').checked ? 'done' : ''
+    $('s4').className = right ? 'done' : ''
+    const html = !ok ? '<p class="dim">Finish the steps above first.</p>' : wrong ? '<p class="warn">Wrong chip, see step 4.</p>' : flash(v)
+    if (last != html) $('flash').innerHTML = last = html
+  }
+  text('ready', ready ? `${ready.name} is ready. Showing now: ${ready.mode}.` : now.locked ? "keyrics can't open the keyboard yet. Press Start and it tells you how to allow it." : 'This works once your keyboard has the new firmware.', ready ? 'good' : 'dim')
+  $('missing').innerHTML = now.missing.length ? `<p class="warn">Please install ${now.missing.join(' and ')} with your package manager first.</p>` : ''
+  document.querySelectorAll('[data-do]').forEach(x => x.disabled = false)
+}
+
+async function look() {
+  try { now = await (await fetch('/state?' + F.key)).json(); draw() }
+  catch { text('found', 'keyrics gui was closed. Start it again to go on.', 'warn') }
+  setTimeout(look, 1500)
+}
+$('board').onchange = () => { picked = true; $('version').dataset.html = ''; $('saved').checked = false; draw() }
+$('version').onchange = $('saved').onchange = draw
+document.onclick = async e => {
+  const t = e.target
+  if (t.dataset.do) {
+    $('said').hidden = false; $('said').textContent = 'One moment...'
+    try { $('said').textContent = (await (await fetch(`/do/${t.dataset.do}?${F.key}`, {method:'POST'})).json()).text || 'Done.' }
+    catch { $('said').textContent = 'That did not work. Is keyrics gui still running?' }
+  } else if ('copy' in t.dataset) {
+    await navigator.clipboard.writeText(t.closest('p').previousElementSibling.textContent); t.textContent = 'Copied'
+  }
+}
+look()
+</script>
+</html>

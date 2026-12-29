@@ -4,18 +4,20 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python tests/test_keyrics.py
-      - run: pip install . && keyrics --version
+      - run: pip install . numpy
+      - run: keyrics --version && keyrics set
+      - run: python tests/test_keyrics.py -v
   firmware:
     runs-on: ubuntu-latest
     container: ghcr.io/qmk/qmk_cli

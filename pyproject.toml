@@ -4,15 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keyrics"
-version = "0.1.0"
+version = "0.2.0"
 description = "Your keyboard sings along: music bars and live lyrics on the keys of any QMK board with per-key RGB."
 readme = "README.md"
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+dependencies = [
+    "hidapi>=0.14; sys_platform == 'win32'",
+    "numpy; sys_platform == 'win32'",
+    "soundcard>=0.4.5; sys_platform == 'win32'",
+    "winrt-Windows.Foundation>=4!10; sys_platform == 'win32'",
+    "winrt-Windows.Foundation.Collections>=4!10; sys_platform == 'win32'",
+    "winrt-Windows.Media.Control>=4!10; sys_platform == 'win32'",
+]
 authors = [{ name = "sfxwave" }]
 keywords = ["qmk", "via", "mechanical-keyboard", "rgb", "lyrics", "visualizer", "cava"]
-classifiers = ["Environment :: Console", "Operating System :: POSIX :: Linux", "Topic :: Multimedia :: Sound/Audio"]
+classifiers = ["Environment :: Console", "Operating System :: POSIX :: Linux", "Operating System :: Microsoft :: Windows", "Topic :: Multimedia :: Sound/Audio"]
 
 [project.urls]
 Homepage = "https://github.com/sfxwave/keyrics"
@@ -22,3 +30,6 @@ keyrics = "keyrics.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["host"]
+
+[tool.setuptools.package-data]
+keyrics = ["boards.json", "gui.html"]

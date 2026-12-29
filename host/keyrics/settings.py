@@ -1,9 +1,11 @@
-"""Settings: ~/.config/keyrics/config.json, read again whenever it changes."""
+"""Settings: ~/.config/keyrics/config.json, or %APPDATA%\\keyrics\\config.json on Windows, read again whenever it changes."""
 import json
 import os
 from pathlib import Path
 
-PATH = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "keyrics" / "config.json"
+from . import WINDOWS
+
+PATH = Path(os.environ.get("APPDATA" if WINDOWS else "XDG_CONFIG_HOME") or Path.home() / ".config") / "keyrics" / "config.json"
 
 # name: (default, lowest, highest, what it does)
 SETTINGS = {

@@ -10,6 +10,7 @@ kb=$1 from=${2:-default}
 here=$(cd "$(dirname "$0")" && pwd)
 command -v qmk >/dev/null || { echo "Install the QMK CLI first: https://docs.qmk.fm/newbs_getting_started"; exit 1; }
 qmk_home=${QMK_HOME:-$(qmk env QMK_HOME)}
+command -v cygpath >/dev/null && qmk_home=$(cygpath -u "$qmk_home")  # QMK MSYS on Windows
 [ -d "$qmk_home/quantum" ] || { echo "QMK isn't set up yet. Run: qmk setup"; exit 1; }
 [ -d "$qmk_home/modules/qmk" ] || { echo "Your copy of QMK is too old for modules. Update it: cd $qmk_home && git pull"; exit 1; }
 

@@ -7,10 +7,14 @@ import sys
 import time
 from pathlib import Path
 
-from . import __version__, lyrics, settings
+from . import WINDOWS, __version__, lyrics, settings
 from .audio import Cava, Hits, Shaper
 from .keyboard import MODES, Keyboard, candidates
 from .player import Singer, playing
+
+if WINDOWS:
+    from . import windows
+    from .windows import Loopback as Cava  # noqa: F811
 
 RULES = "/etc/udev/rules.d/70-keyrics.rules"
 UNIT = Path.home() / ".config/systemd/user/keyrics.service"
@@ -23,8 +27,8 @@ def log(*a):
 class Show:
     """Feeds one keyboard, or the preview, until it goes away or we are stopped."""
 
-    def __init__(self, kb, quiet=False):
-        self.kb = kb
+    def __init__(self, kb, quiet=False, asked_to_stop=lambda: False):
+        self.kb, self.asked_to_stop = kb, asked_to_stop
         self.log = (lambda *a: None) if quiet else log
         self.mode = 0
         self.cava = self.singer = None
@@ -60,6 +64,8 @@ class Show:
                 now = time.monotonic()
                 if now - checked > 1:
                     checked = now
+                    if self.asked_to_stop():
+                        return
                     if settings.changed_at() != self.stamp:
                         self.read_settings()
                     mode = self.kb.status()
@@ -100,13 +106,14 @@ class Show:
 
 
 def missing(*names):
-    return [n for n in names if not shutil.which(n)]
+    return [] if WINDOWS else [n for n in names if not shutil.which(n)]  # on Windows pip brings everything
 
 
 def cmd_run(args):
-    need(*(["cava", "playerctl"]))
+    need("cava", "playerctl")
+    asked_to_stop = windows.OnlyOne().asked_to_stop if WINDOWS else lambda: False
     told = None
-    while True:
+    while not asked_to_stop():
         try:
             kb = Keyboard.find()
             state = "no keyboard with keyrics found, still looking"
@@ -121,7 +128,7 @@ def cmd_run(args):
         log("connected to", kb.name)
         told = None
         try:
-            Show(kb).run()
+            Show(kb, asked_to_stop=asked_to_stop).run()
         except OSError as e:
             log("keyboard gone:", e)
         finally:
@@ -189,7 +196,16 @@ def cmd_set(args):
             print(f"{name:13} {values[name]:<6} {what} ({low} to {high}, normally {default})")
 
 
+def cmd_gui(args):
+    from .gui import serve
+    serve(not args.no_browser)
+
+
 def cmd_setup(args):
+    if args.remove and WINDOWS:
+        windows.forget_login()
+        print("keyrics no longer starts by itself.")
+        return
     if args.remove:
         subprocess.run(["systemctl", "--user", "disable", "--now", UNIT.name], stderr=subprocess.DEVNULL)
         UNIT.unlink(missing_ok=True)
@@ -214,6 +230,10 @@ def cmd_setup(args):
         sys.exit(f"Found {names}, but without keyrics in the firmware. See the README for how to build it.")
     print("Found", kb.name)
     kb.close()
+    if WINDOWS:
+        windows.start_at_login()
+        print("keyrics is running and starts when you log in. Now try: keyrics on")
+        return
     program = shutil.which("keyrics")
     command = f'"{program}"' if program else f'"{sys.executable}" -m keyrics'
     UNIT.parent.mkdir(parents=True, exist_ok=True)
@@ -255,8 +275,11 @@ def main(argv=None):
     p.add_argument("name", nargs="?")
     p.add_argument("value", nargs="?")
     add("setup", cmd_setup, "check everything and start keyrics at login").add_argument("--remove", action="store_true", help="undo it")
+    add("gui", cmd_gui, "set everything up in your browser, step by step").add_argument("--no-browser", action="store_true", help="only print the link")
     add("run", cmd_run, "feed the keyboard (setup does this for you)")
     args = parser.parse_args(argv)
+    if WINDOWS:
+        windows.console()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         args.run(args)

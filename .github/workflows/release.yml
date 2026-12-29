@@ -1,0 +1,55 @@
+name: Release
+# A version tag builds the firmware of every keyboard in boards.json and puts it all in a draft release.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+env:
+  QMK_COMMIT: ccb8f9ddddca118c58fc26bc4da304830a78b6bf
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/qmk/qmk_cli
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory '*'
+          git init -q /qmk && cd /qmk
+          git fetch -q --depth 1 https://github.com/qmk/qmk_firmware "$QMK_COMMIT" && git checkout -q FETCH_HEAD
+          git submodule update -q --init --recursive --depth 1
+          cd "$GITHUB_WORKSPACE" && mkdir out
+          python3 - <<'PY' > list
+          import json
+          every = [v for b in json.load(open("host/keyrics/boards.json")) for v in b["versions"]]
+          for v in every[${{ matrix.part }}::8]:
+              print(v["target"], v["file"])
+          PY
+          while read -r target file; do
+            QMK_HOME=/qmk ./build-firmware.sh "$target" </dev/null
+            cp "/qmk/$file" out/
+          done < list
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.part }}
+          path: out
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - run: |
+          cd out && sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "keyrics $GITHUB_REF_NAME" --notes "Run \`keyrics gui\` and it picks the right file for your keyboard." *
+        env:
+          GH_TOKEN: ${{ github.token }}

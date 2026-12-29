@@ -1,6 +1,8 @@
 import ctypes
+import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,7 +13,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "host"))
-from keyrics import keyboard, lyrics, settings  # noqa: E402
+from keyrics import WINDOWS, gui, keyboard, lyrics, settings  # noqa: E402
 from keyrics.audio import BANDS, Hits, Shaper  # noqa: E402
 from keyrics.player import Singer  # noqa: E402
 
@@ -24,7 +26,7 @@ class Firmware(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         lib = os.path.join(tempfile.mkdtemp(), "fw.so")
-        subprocess.run(["cc", "-std=gnu11", "-Wall", "-Werror", "-shared", "-fPIC", "-o", lib, str(HERE / "firmware.c")], check=True)
+        subprocess.run([shutil.which("cc") or "gcc", "-std=gnu11", "-Wall", "-Werror", "-shared", "-fPIC", "-o", lib, str(HERE / "firmware.c")], check=True)
         cls.fw = ctypes.CDLL(lib)
         cls.fw.draw.restype = ctypes.POINTER(ctypes.c_uint8 * 384)
 
@@ -142,16 +144,76 @@ class Host(unittest.TestCase):
     def test_reports_fit(self):
         sent = []
         kb = keyboard.Keyboard.__new__(keyboard.Keyboard)
-        kb.fd, kb.silent = 1, False
-        with mock.patch("os.write", lambda fd, data: sent.append(data)):
-            kb.word(99999, range(4, 40))
-            kb.look(DEFAULTS)
-            kb.ripple(14, 300)
-            for _ in range(3):
-                kb.bars([0] * BANDS)
+        kb.port, kb.silent = mock.Mock(write=sent.append), False
+        kb.word(99999, range(4, 40))
+        kb.look(DEFAULTS)
+        kb.ripple(14, 300)
+        for _ in range(3):
+            kb.bars([0] * BANDS)
         self.assertTrue(all(len(s) == 33 for s in sent))
         self.assertEqual(sent[0][1:6], bytes([0xF0, 5, 255, 255, 24]))
         self.assertEqual(len(sent), 5)  # silence is sent once, or the idle wave would never start
+
+
+class Gui(unittest.TestCase):
+    def test_boards(self):
+        targets = [v["target"] for b in gui.BOARDS for v in b["versions"]]
+        self.assertEqual(len(targets), len(set(targets)))
+        self.assertGreaterEqual(len(gui.BOARDS), 50)
+        for b in gui.BOARDS:
+            self.assertTrue(b["enter"])
+            for v in b["versions"]:
+                self.assertRegex(v["usb"], "^[0-9a-f]{4}:[0-9a-f]{4}$")
+                same = [w for w in b["versions"] if w["usb"] == v["usb"]]
+                self.assertEqual(len({w["label"] for w in same}), len(same), f"{b['name']}: nobody could tell these apart")
+
+    def test_lookalikes_are_all_offered(self):
+        (board, versions), = gui.plugged_in({"320f:5044", "1234:5678"})
+        self.assertEqual({gui.BOARDS[board]["versions"][v]["boot"] for v in versions}, {"stm32-dfu", "wb32-dfu"})
+
+
+@unittest.skipUnless(importlib.util.find_spec("numpy"), "only Windows needs numpy")
+class Sound(unittest.TestCase):
+    def test_a_tone_lifts_its_own_bar(self):
+        import numpy as np
+        from keyrics.spectrum import HOP, RATE, Spectrum
+        for hz, bar in ((60, 1), (1000, 8), (8000, 13)):
+            hear, wave = Spectrum(), np.sin(2 * np.pi * hz * np.arange(RATE * 2) / RATE).astype(np.float32) * 0.3
+            for i in range(0, len(wave), HOP):
+                levels = hear(wave[i:i + HOP])
+            self.assertEqual(levels.index(max(levels)), bar)
+            for _ in range(120):
+                levels = hear(np.zeros(HOP, np.float32))
+            self.assertEqual(max(levels), 0)
+
+
+@unittest.skipUnless(WINDOWS, "Windows only")
+class Windows(unittest.TestCase):
+    def test_song_position_moves_on_between_reports(self):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace as N
+        from keyrics import windows
+        now, s = datetime.now(timezone.utc), lambda n: timedelta(seconds=n)
+        times = N(start_time=s(0), end_time=s(200), position=s(10), last_updated_time=now - s(5))
+        song = N(artist="A \u2014 B", title="t", album_title="")
+        p = windows.describe("app", N(playback_status=4, playback_rate=None), times, song, now)
+        self.assertEqual((p["position"], p["artist"], p["album"]), (15, "A", "B"))
+        self.assertEqual(windows.describe("app", N(playback_status=5, playback_rate=None), times, song, now)["position"], 10)
+
+    def test_everything_loads(self):
+        from keyrics import windows
+        windows.playing()
+        windows.candidates()
+        self.assertTrue(windows.usb_ids() is not None)
+        import soundcard  # noqa: F401
+
+    def test_only_one_runs(self):
+        from keyrics import windows
+        first = windows.OnlyOne()
+        with self.assertRaises(SystemExit):
+            windows.OnlyOne()
+        first.kernel.CloseHandle(first.event)
+        self.assertTrue(windows.stop_running())
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ import select
 import time
 from pathlib import Path
 
+from . import WINDOWS
+
 CMD = 0xF0
 MODES = {0: "off", 1: "bars", 2: "lyrics"}
 RAW_HID = b"\x06\x60\xff\x09\x61"  # QMK's raw HID usage page and usage
@@ -25,14 +27,36 @@ def candidates():
         except OSError:
             continue
         _, vendor, product = info.get("HID_ID", "0:0:0").split(":")
-        found.append((f"/dev/{h.name}", info.get("HID_NAME", "keyboard"), f"{vendor[-4:]}:{product[-4:]}".lower()))
+        name = " ".join(dict.fromkeys(info.get("HID_NAME", "keyboard").split()))  # "Keychron Keychron Q2"
+        found.append((f"/dev/{h.name}", name, f"{vendor[-4:]}:{product[-4:]}".lower()))
     return found
+
+
+class Port:
+    """Raw HID reports to and from one keyboard. Raises OSError when it's gone."""
+
+    def __init__(self, path):
+        self.fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+
+    def write(self, data):
+        os.write(self.fd, data)
+
+    def read(self, wait=0.0):
+        """The next report, or nothing if none came in time."""
+        return os.read(self.fd, 32) if select.select([self.fd], [], [], wait)[0] else b""
+
+    def close(self):
+        os.close(self.fd)
+
+
+if WINDOWS:
+    from .windows import Port, candidates  # noqa: F811
 
 
 class Keyboard:
     def __init__(self, path, name=""):
         self.path, self.name = path, name
-        self.fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+        self.port = Port(path)
         self.silent = False
         self.version = 0
 
@@ -59,21 +83,19 @@ class Keyboard:
         return None
 
     def close(self):
-        os.close(self.fd)
+        self.port.close()
 
     def send(self, *data):
-        os.write(self.fd, bytes([0, *data]).ljust(33, b"\0"))
+        self.port.write(bytes([0, *data]).ljust(33, b"\0"))
 
     def ask(self, *data):
         """Send a command that gets a reply. -> the mode the keyboard is in, or None."""
-        while select.select([self.fd], [], [], 0)[0]:
-            os.read(self.fd, 32)
+        while self.port.read():
+            pass
         self.send(CMD, *data)
         end = time.monotonic() + 0.4
         while time.monotonic() < end:
-            if not select.select([self.fd], [], [], 0.1)[0]:
-                continue
-            reply = os.read(self.fd, 32)
+            reply = self.port.read(0.1)
             if len(reply) >= 4 and reply[0] == CMD and reply[1] == data[0]:
                 self.version = reply[3]
                 return reply[2] if reply[2] in MODES else 0

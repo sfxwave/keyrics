@@ -3,33 +3,55 @@
 **keyrics turns your keyboard into the stage.** Bars jump to whatever your computer
 is playing, and the letters of every word light up on their keys as it's sung.
 
-It works on QMK keyboards with per-key RGB, with a small program on Linux.
+It works on QMK keyboards with per-key RGB, with a small program on Linux or Windows.
 
-- **Any music player.** Spotify, a browser tab, mpv: if Linux can see it playing, keyrics can.
+- **Any music player.** Spotify, a browser tab, mpv: if your computer can see it playing, keyrics can.
 - **Lyrics find themselves.** They come from [LRCLIB](https://lrclib.net), word by word where it has them.
 - **Your board, your layout.** Rows, columns and letters are read from your own keyboard and keymap.
 - **It stays a keyboard.** Your keymap, VIA and other lighting effects still work.
 
 ## Try it now, without flashing anything
 
-You need Linux, Python 3.11+, [cava](https://github.com/karlstav/cava) and `playerctl`. Your package manager has the last two.
+**Windows 10 or 11:** install [Python](https://www.python.org/downloads/) 3.11 or newer, then in a terminal:
+
+```sh
+py -m pip install --user pipx
+py -m pipx install https://github.com/sfxwave/keyrics/archive/refs/heads/main.zip
+py -m pipx ensurepath        # then open a new terminal
+```
+
+**Linux:** install Python 3.11+, `pipx`, [cava](https://github.com/karlstav/cava) and `playerctl` with your package manager, then:
 
 ```sh
 pipx install git+https://github.com/sfxwave/keyrics
+```
+
+Now play some music:
+
+```sh
 keyrics preview          # or: keyrics preview lyrics
 ```
 
-That draws a keyboard in your terminal and plays along with your music.
+That draws a keyboard in your terminal and plays along.
 
 ## Put it on your keyboard
 
-You need a keyboard that [QMK supports](https://github.com/qmk/qmk_firmware/tree/master/keyboards), with per-key RGB.
+```sh
+keyrics gui
+```
+
+This opens a page in your browser that recognises your keyboard, gives you its firmware, and shows the steps for
+exactly that board. It knows more than 50 keyboards from Keychron, Glorious, MonsGeek, Akko, Drop, ZSA, NovelKeys and others.
 
 > [!IMPORTANT]
 > This replaces your keyboard's firmware. First save your layout to a file in VIA or Vial, and get your
 > maker's original firmware and its instructions for entering the bootloader. That's your way back.
 
-1. Set up QMK once, following [its guide](https://docs.qmk.fm/newbs_getting_started).
+### Any other keyboard
+
+You need one that [QMK supports](https://github.com/qmk/qmk_firmware/tree/master/keyboards), with per-key RGB.
+
+1. Set up QMK once, following [its guide](https://docs.qmk.fm/newbs_getting_started). On Windows, use QMK MSYS for these steps.
 2. Build the firmware. `qmk list-keyboards` shows the name of yours:
 
    ```sh
@@ -62,6 +84,7 @@ Put `KR_BARS` and `KR_LYRC` in your keymap to switch from the keyboard itself.
 
 | | |
 |---|---|
+| `keyrics gui` | set everything up, step by step |
 | `keyrics on` / `keyrics on lyrics` | bars, or only the words |
 | `keyrics off` | back to your keyboard's own lighting |
 | `keyrics song` | does this song have timed lyrics? |
@@ -71,22 +94,23 @@ Put `KR_BARS` and `KR_LYRC` in your keymap to switch from the keyboard itself.
 Colour, brightness and fade speed follow your keyboard's normal RGB controls.
 
 **No lyrics for a song?** Add them to [LRCLIB](https://lrclib.net) for everyone, or save your own as
-`~/.local/share/keyrics/lyrics/Artist - Title.lrc`.
+`~/.local/share/keyrics/lyrics/Artist - Title.lrc`, or `%APPDATA%\keyrics\lyrics` on Windows.
 
 ## What has been tested
 
 | | |
 |---|---|
 | Runs on a real keyboard | Keychron Q2 (ANSI, knob): bars, lyrics, typing and VIA |
-| Builds | Keychron Q2 and Q3, GMMK Pro, Corne (crkbd rev4.1), Iris rev8 |
-| Not supported | Split keyboards light up only on the half with the cable. Windows and macOS. Wireless modes. |
+| Builds | Every keyboard in `keyrics gui`, and more. **Only the Q2 has been tried for real**, so tell us about yours. |
+| Windows | New. It has not had much use on real PCs yet, so please report anything odd. |
+| Not supported | Split keyboards light up only on the half with the cable. macOS. Wireless modes. |
 
 If you try another board, please say how it went in an [issue](https://github.com/sfxwave/keyrics/issues).
 
 ## Privacy
 
 The artist, title, album and length of songs you play go to lrclib.net to find lyrics, and results are kept in
-`~/.cache/keyrics`. `keyrics set online 0` turns that off. Sound never leaves your computer.
+`~/.cache/keyrics` (`%LOCALAPPDATA%\keyrics` on Windows). `keyrics set online 0` turns that off. Sound never leaves your computer.
 
 ## How it works
 

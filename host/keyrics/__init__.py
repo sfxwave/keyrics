@@ -1,2 +1,5 @@
 """Music bars and live lyrics on a QMK keyboard."""
-__version__ = "0.1.0"
+import sys
+
+WINDOWS = sys.platform == "win32"
+__version__ = "0.2.0"

@@ -1,0 +1,126 @@
+"""`keyrics gui`: a page in your browser that knows your keyboard and walks you through the setup.
+It is served to this computer only, and never flashes anything itself."""
+import json
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import WINDOWS, __version__
+from .keyboard import MODES, Keyboard
+
+HERE = Path(__file__).parent
+BOARDS = json.loads((HERE / "boards.json").read_text("utf-8"))
+# keyboards in flashing mode show up under the ID of their chip instead of their own
+BOOTLOADERS = {"0483:df11": "stm32-dfu", "342d:dfa0": "wb32-dfu", "03eb:2ff4": "atmel-dfu", "03eb:2045": "lufa-ms",
+               "2e8a:0003": "rp2040", "16c0:0478": "halfkay", "3297:0791": "custom"}
+ACTIONS = {"start": ["setup"], "bars": ["on"], "lyrics": ["on", "lyrics"], "off": ["off"], "song": ["song"]}
+
+
+def usb_ids():
+    """{"vendor:product"} of everything plugged in."""
+    if WINDOWS:
+        from .windows import usb_ids
+        return usb_ids()
+    ids = set()
+    for d in Path("/sys/bus/usb/devices").glob("*/idVendor"):
+        try:
+            ids.add(f"{d.read_text().strip()}:{(d.parent / 'idProduct').read_text().strip()}")
+        except OSError:
+            pass
+    return ids
+
+
+def plugged_in(ids):
+    """-> [(board number, [version numbers with that USB ID])]"""
+    found = [(i, [j for j, v in enumerate(b["versions"]) if v["usb"] in ids]) for i, b in enumerate(BOARDS)]
+    return [f for f in found if f[1]]
+
+
+def state():
+    ids = usb_ids()
+    out = {"found": plugged_in(ids), "boot": sorted({BOOTLOADERS[i] for i in ids if i in BOOTLOADERS}), "ready": None,
+           "missing": [] if WINDOWS else [n for n in ("cava", "playerctl") if not shutil.which(n)]}
+    try:
+        kb = Keyboard.find()
+        if kb:
+            try:
+                out["ready"] = {"name": kb.name, "mode": MODES[kb.status() or 0]}
+            finally:
+                kb.close()
+    except PermissionError:
+        out["locked"] = True
+    except OSError:
+        pass
+    return out
+
+
+def act(name):
+    r = subprocess.run([sys.executable, "-m", "keyrics", *ACTIONS[name]], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=40, stdin=subprocess.DEVNULL, creationflags=0x08000000 if WINDOWS else 0)
+    return {"ok": r.returncode == 0, "text": (r.stdout + r.stderr).strip()}
+
+
+class Page(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if not self.allowed():
+            return
+        if self.path.startswith("/state"):
+            self.answer(state())
+        elif self.path.startswith("/?"):
+            facts = {"boards": BOARDS, "windows": WINDOWS, "version": __version__, "key": self.server.key}
+            page = (HERE / "gui.html").read_text("utf-8").replace("/*FACTS*/null", json.dumps(facts).replace("<", "\\u003c"))
+            self.send(200, "text/html; charset=utf-8", page.encode())
+        else:
+            self.send(404, "text/plain", b"")
+
+    def do_POST(self):
+        if not self.allowed():
+            return
+        name = self.path.partition("?")[0].removeprefix("/do/")
+        if name not in ACTIONS:
+            return self.send(404, "text/plain", b"")
+        try:
+            self.answer(act(name))
+        except subprocess.TimeoutExpired:
+            self.answer({"ok": False, "text": "That took too long. Please try again."})
+
+    def allowed(self):
+        """Other websites and other users of this computer don't know the key."""
+        ok = (secrets.compare_digest(self.path.partition("?")[2].encode(), self.server.key.encode())
+              and self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}")
+        if not ok:
+            self.send(403, "text/plain", b"Please use the link that keyrics gui printed.")
+        self.server.seen = time.monotonic()
+        return ok
+
+    def answer(self, data):
+        self.send(200, "application/json", json.dumps(data).encode())
+
+    def send(self, code, kind, body):
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def serve(open_browser=True):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    server.daemon_threads = True
+    server.key, server.seen = secrets.token_urlsafe(16), time.monotonic()
+    link = f"http://127.0.0.1:{server.server_port}/?{server.key}"
+    print(f"keyrics setup is open in your browser. If it isn't, go to:\n{link}\n\nPress Ctrl+C here when you're done.", flush=True)
+    if open_browser:
+        threading.Thread(target=webbrowser.open, args=(link,), daemon=True).start()
+    server.serve_forever()
