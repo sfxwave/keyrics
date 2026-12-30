@@ -12,9 +12,14 @@ main { max-width:720px; margin:0 auto; padding:40px 20px 96px }
 h1 { font-size:26px; margin:0; letter-spacing:-.01em } h2 { font-size:18px; margin:0 0 6px }
 p { margin:0 0 12px } .dim { color:var(--dim) } a { color:var(--accent) }
 #bars { display:flex; gap:4px; align-items:flex-end; height:44px; margin:0 0 20px }
-#bars i { flex:1; border-radius:4px; background:hsl(calc(240 + var(--n)*7) 80% 68%); height:calc(18% + var(--h)*1%) }
+#bars i { flex:1; border-radius:4px; background:hsl(calc(240 + var(--n)*7) 80% 68%); height:calc(18% + var(--h)*1%); transform-origin:bottom; animation:move var(--t) var(--d) infinite ease-in-out }
+@keyframes move { 0%,100% { transform:scaleY(1) } 18% { transform:scaleY(.45) } 34% { transform:scaleY(.85) } 55% { transform:scaleY(.3) } 72% { transform:scaleY(.95) } 86% { transform:scaleY(.55) } }
+@media (prefers-reduced-motion:reduce) { #bars i { animation:none } }
 section { display:grid; grid-template-columns:40px 1fr; gap:16px; padding:24px 0; border-top:1px solid var(--edge) }
 .n { width:36px; height:36px; border-radius:8px; background:var(--key); border:1px solid var(--edge); border-bottom-width:3px; display:grid; place-items:center; font-weight:600 }
+.done:not(.open) .body, section:not(.done) .again, .done.open .sum { display:none } .done:not(.open) { padding:14px 0; align-items:center } .done:not(.open) h2 { margin:0 }
+.top { display:flex; gap:12px; align-items:baseline; flex-wrap:wrap } .top .sum { color:var(--dim); flex:1; min-width:0; overflow-wrap:anywhere } .top .again { margin-left:auto; padding:2px 10px; font-size:14px }
+summary { cursor:pointer; margin-bottom:12px }
 .done .n { background:var(--good); color:#10271a; border-color:var(--good) }
 button, .button, select { font:inherit; color:var(--text); background:var(--key); border:1px solid var(--edge); border-bottom-width:3px; border-radius:8px; padding:8px 14px; cursor:pointer; text-decoration:none; display:inline-block }
 select { width:100%; margin-bottom:12px } button:hover, .button:hover { border-color:var(--accent) }
@@ -23,7 +28,7 @@ select { width:100%; margin-bottom:12px } button:hover, .button:hover { border-c
 pre { background:var(--key); border-radius:8px; padding:12px; overflow:auto; white-space:pre-wrap; word-break:break-word; margin:0 0 8px; font-size:14px }
 .good { color:var(--good) } .warn { color:var(--warn) } .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px }
 label { display:block; margin-bottom:12px } input { accent-color:var(--accent) } [hidden] { display:none !important }
-@media (max-width:480px) { section { grid-template-columns:1fr } }
+@media (max-width:480px) { section { grid-template-columns:1fr } .done:not(.open) { grid-template-columns:36px 1fr; align-items:start } .top h2 { flex:1 } .top .sum { order:1; flex-basis:100% } }
 </style>
 <main>
 <div id="bars" aria-hidden="true"></div>
@@ -43,14 +48,14 @@ label { display:block; margin-bottom:12px } input { accent-color:var(--accent) }
 <section id="s3"><div class="n">3</div><div><h2>Download the firmware</h2>
   <p><a class="button main" id="get">Download</a></p><p class="dim" id="file"></p></div></section>
 <section id="s4"><div class="n">4</div><div><h2>Put the keyboard in flashing mode</h2>
-  <p id="enter"></p><p class="dim">It stops typing and its lights go out. That's normal.</p><p id="boot" role="status"></p></div></section>
+  <p id="enter"></p><p class="dim">It stops typing and its lights go out. That's normal.</p><p id="boot" role="status"></p><p id="other" hidden><button data-do="forget"></button></p></div></section>
 <section id="s5"><div class="n">5</div><div><h2>Flash it</h2><div id="auto" hidden><p><button class="main" data-do="flash">Flash it for me</button></p>
-  <p class="dim">This downloads the firmware, saves what's on your keyboard now, then flashes. Or do it by hand:</p></div><pre id="flash-said" role="status" hidden></pre><div id="flash"></div>
-  <p class="dim">Don't unplug it until it's done. If it doesn't come back, repeat step 4 and flash again, or flash the original firmware.</p></div></section>
+  <p class="dim">This downloads the firmware, saves what's on your keyboard now, then flashes.</p></div><pre id="flash-said" role="status" hidden></pre><div id="flash"></div>
+  <p class="dim">Don't unplug it until it's done. If it doesn't come back, put it in flashing mode again and repeat this step, or flash the original firmware.</p></div></section>
 </div>
 <section id="s6"><div class="n" id="last">2</div><div><h2>Play some music</h2>
-  <p id="ready" role="status"></p><div id="missing"></div>
-  <div class="row"><button class="main" data-do="start">Start keyrics</button><button data-do="bars">Bars</button><button data-do="lyrics">Lyrics</button><button data-do="off">Off</button></div>
+  <p id="ready" role="status"></p><p id="others" class="warn" role="status" hidden></p><div id="missing"></div>
+  <div class="row"><button class="main" id="start" data-do="start">Start keyrics</button><button data-do="bars">Bars</button><button data-do="lyrics">Lyrics</button><button data-do="off">Off</button></div>
   <p id="back" hidden><button data-do="restore">Put my saved layout back</button></p>
   <pre id="said" role="status" hidden></pre></div></section>
 <p class="dim">Something wrong, or your keyboard isn't here? <a href="https://github.com/sfxwave/keyrics/issues" target="_blank" rel="noreferrer">Tell us</a>, or <a href="https://github.com/sfxwave/keyrics#put-it-on-your-keyboard" target="_blank" rel="noreferrer">build the firmware yourself</a>.</p>
@@ -58,8 +63,25 @@ label { display:block; margin-bottom:12px } input { accent-color:var(--accent) }
 <script>
 const F = /*FACTS*/null, $ = id => document.getElementById(id)
 const CHIPS = {'stm32-dfu':'STM32','wb32-dfu':'WB32','atmel-dfu':'ATmega32U4','lufa-ms':'ATmega32U4','rp2040':'RP2040','halfkay':'Teensy','custom':'ZSA'}
-let busy = false, now = {found:[], boot:[], missing:[]}, picked = false, last = ''
-$('bars').innerHTML = [30,55,80,64,42,58,90,70,48,36,62,82,54,34,20].map((h,n) => `<i style="--h:${h};--n:${n}"></i>`).join('')
+let busy = false, now = {found:[], boot:[], missing:[]}, picked = false, last = '', got = '', met = new Set()  // boards this page has seen plugged in
+// every step can fold up once it's done
+for (const s of document.querySelectorAll('section:not(#s6)')) {
+  const h = s.querySelector('h2'), body = h.parentNode, top = document.createElement('div'), rest = document.createElement('div')
+  top.className = 'top'; rest.className = 'body'; rest.id = s.id + '-body'
+  rest.append(...[...body.childNodes].filter(n => n != h))
+  top.append(h); top.insertAdjacentHTML('beforeend', `<span class="sum"></span><button class="again" data-open="${s.id}" aria-expanded="false" aria-controls="${rest.id}" aria-label="${h.textContent}: change">Change</button>`)
+  body.append(top, rest)
+}
+const done = (id, words) => {
+  const s = $(id), was = s.classList.contains('done'), inside = s.contains(document.activeElement)
+  s.classList.toggle('done', !!words); if (!words) s.classList.remove('open')
+  const sum = s.querySelector('.sum'), b = s.querySelector('.again'), open = s.classList.contains('open')
+  if (sum.textContent !== (words || '')) sum.textContent = words || ''
+  b.setAttribute('aria-expanded', open); if (b.textContent != (open ? 'Close' : 'Change')) b.textContent = open ? 'Close' : 'Change'
+  if (words && !was && inside) b.focus({preventScroll:true})
+}
+const step = id => $(id).querySelector('.n').textContent
+$('bars').innerHTML = [30,55,80,64,42,58,90,70,48,36,62,82,54,34,20].map((h,n) => `<i style="--h:${h};--n:${n};--t:${1.5 + n * 7 % 5 * .23}s;--d:${-(n * 11 % 7) * .31}s"></i>`).join('')
 $('board').innerHTML = '<option value="">Choose your keyboard</option>' + F.boards.map((b,i) => `<option value="${i}">${b.name}</option>`).join('')
 
 const board = () => F.boards[$('board').value]
@@ -69,7 +91,7 @@ const text = (id, words, kind='') => { if ($(id).textContent !== words) $(id).te
 const mine = () => (now.saved || []).find(t => t == version()?.target) || (now.saved?.length == 1 ? now.saved[0] : '')
 
 function versions() {
-  const b = board(), mine = now.found.find(f => f[0] == $('board').value)
+  const b = board(), mine = [...now.found, ...(now.was?.found || [])].find(f => f[0] == $('board').value)
   if (!b) return
   let list = mine ? mine[1] : b.versions.map((_, i) => i)
   const boot = now.boot.length == 1 && list.filter(i => b.versions[i].boot == now.boot[0])   // the real chip settles it
@@ -83,7 +105,7 @@ function versions() {
   $('ask').hidden = list.length < 2 || !!now.ready
   $('board').hidden = !!now.ready
   const chips = new Set(list.map(i => b.versions[i].boot)).size > 1
-  text('why', chips ? "These look the same over USB but have different chips inside. Not sure which is yours? Do step 4 first: this page then sees the chip and hides the wrong ones."
+  text('why', chips ? `These look the same over USB but have different chips inside. Not sure which is yours? Put it in flashing mode first (step ${step('s4')}): this page then sees the chip and hides the wrong ones.`
     : mine ? "These look the same over USB, so please check the label or the maker's page. " : "Which one is yours?", 'dim')
 }
 
@@ -98,38 +120,55 @@ function flash(v) {
 }
 
 function draw() {
-  const ready = now.ready, first = now.found[0]
+  const ready = now.ready, first = now.found[0] || now.was?.found[0]
   if (!picked && first && $('board').value === '') $('board').value = first[0]
   versions()
   const b = board(), v = version(), here = now.found.some(f => f[0] == $('board').value)
+  for (const f of now.found) met.add(String(f[0]))
+  const away = !here && !now.boot.length && met.has($('board').value)
+  const auto = !!v && F.flashable.includes(v.target), other = v && now.boot.length && now.was && now.was.usb != v.usb   // it was another keyboard a moment ago
   if (ready) text('found', ready.name + ' already has keyrics on it.', 'good')
   else if (here) text('found', 'Found your ' + b.name + '.', 'good')
+  else if (away) text('found', 'Your ' + b.name + ' is unplugged.', 'dim')
   else if (b && now.boot.length) text('found', 'Your keyboard is in flashing mode.', 'good')
   else if (b) text('found', "This keyboard isn't plugged in, or it has different insides from the one we know. If it is plugged in with its cable, stop here and don't flash it.", 'warn')
   else text('found', "No keyboard we know is plugged in. Some look alike but have other chips, so only choose yours if you're sure.", 'warn')
   $('steps').hidden = !!ready || !b
-  $('last').textContent = $('steps').hidden ? 2 : 6
-  $('s1').className = ready || here ? 'done' : ''
+  $('s3').hidden = auto   // the Flash button downloads it
+  let n = 0
+  for (const s of document.querySelectorAll('section')) if (!s.hidden && !s.closest('[hidden]')) s.querySelector('.n').textContent = ++n
+  done('s1', !ready && v && !other && (here || away || now.was?.usb == v.usb) ? b.name + (v.label ? ', ' + v.label : '') : '')
   if (b) {
     $('stock').innerHTML = b.stock ? `The original firmware is on <a href="${b.stock}" target="_blank" rel="noreferrer">the maker's page</a>.` : "Get the original firmware from the maker's website or support."
     text('enter', b.enter)
     const ok = v && $('saved').checked
     $('get').hidden = !ok
-    text('file', !v ? 'Choose your version in step 1 first.' : !$('saved').checked ? 'Tick the box in step 2 first.' : v.file, 'dim')
+    text('file', !v ? 'Choose your version first.' : !$('saved').checked ? `Tick the box in step ${step('s2')} first.` : v.file, 'dim')
     if (ok) $('get').href = `https://github.com/sfxwave/keyrics/releases/download/v${F.version}/${v.file}`
-    const wrong = v && now.boot.length && !now.boot.includes(v.boot), right = v && now.boot.includes(v.boot)
-    text('boot', right ? `It's in flashing mode, with the right chip (${CHIPS[v.boot]}).` : wrong && now.boot.some(c => CHIPS[c] == CHIPS[v.boot]) ? "Stop: this keyboard is another version, which is flashed in a way we don't know yet. Don't flash it."
+    const wrong = v && now.boot.length && !now.boot.includes(v.boot), right = v && !other && now.boot.includes(v.boot)
+    text('boot', other ? `Stop: the keyboard you just unplugged was ${now.was.name}, but this firmware is for ${b.name}${v.label ? ', ' + v.label : ''}. Don't flash it: the wrong firmware can stop a keyboard from working.`
+      : right ? `It's in flashing mode, with the right chip (${CHIPS[v.boot]}).` : wrong && now.boot.some(c => CHIPS[c] == CHIPS[v.boot]) ? "Stop: this keyboard is another version, which is flashed in a way we don't know yet. Don't flash it."
       : wrong ? `Stop: this is a ${now.boot.map(c => CHIPS[c]).join(' and a ')} chip, but this firmware is for ${CHIPS[v.boot] || v.chip}. Don't flash it.`
-      : v?.boot == 'tinyuf2' ? 'A USB drive appears when it worked.' : 'Waiting for the keyboard...', right ? 'good' : wrong ? 'warn' : 'dim')
-    $('s2').className = $('saved').checked ? 'done' : ''
-    $('s4').className = right ? 'done' : ''
-    $('auto').hidden = !busy && !(right && ok && F.flashable.includes(v.target))
-    const html = !ok ? '<p class="dim">Finish the steps above first.</p>' : wrong ? '<p class="warn">Wrong chip, see step 4.</p>' : flash(v)
+      : v?.boot == 'tinyuf2' ? 'A USB drive appears when it worked.' : 'Waiting for the keyboard...', right ? 'good' : wrong || other ? 'warn' : 'dim')
+    $('other').hidden = !other
+    if (other) { const w = `That was another keyboard. This one is my ${b.name}`, t = $('other').firstChild; if (t.textContent != w) t.textContent = w }
+    done('s2', $('saved').checked && !busy ? 'Layout saved' : '')
+    done('s3', ok && got == v.file ? got : '')
+    done('s4', right ? $('boot').textContent : '')
+    $('auto').hidden = !busy && !(right && ok && auto)
+    const html = !ok ? '<p class="dim">Finish the steps above first.</p>' : other || wrong ? `<p class="warn">Don't flash this one, see step ${step('s4')}.</p>`
+      : auto ? (right ? '' : `<p class="dim">The Flash button appears here once the keyboard is in flashing mode.</p>`) + `<details><summary>Do it by hand instead</summary><p>First <a href="${$('get').href}">download ${v.file}</a>.</p>${flash(v)}</details>` : flash(v)
     if (last != html) $('flash').innerHTML = last = html
   }
   text('ready', ready ? `${ready.name} is ready. Showing now: ${ready.mode}.` : now.locked ? "keyrics can't open the keyboard yet. Press Start and it tells you how to allow it." : 'This works once your keyboard has the new firmware.', ready ? 'good' : 'dim')
   $('missing').innerHTML = now.missing.length ? `<p class="warn">Please install ${now.missing.join(' and ')} with your package manager first.</p>` : ''
   $('back').hidden = !ready || !mine()
+  const rivals = ready && now.others?.length ? now.others.join(' and ') : ''
+  $('others').hidden = !rivals
+  text('others', rivals && `${rivals} is already using this keyboard. Close it before you start keyrics, or they fight over the lights.`, 'warn')
+  $('start').className = rivals ? '' : 'main'
+  const start = rivals ? 'Start keyrics anyway' : 'Start keyrics'
+  if ($('start').textContent != start) $('start').textContent = start
 }
 
 async function look() {
@@ -141,7 +180,10 @@ $('board').onchange = () => { picked = true; $('version').dataset.html = ''; $('
 $('version').onchange = $('saved').onchange = draw
 document.onclick = async e => {
   const t = e.target
-  if (t.dataset.do) {
+  if (t.dataset.open) { $(t.dataset.open).classList.toggle('open'); draw() }
+  else if (t.id == 'get') setTimeout(() => { got = version()?.file; draw() }, 300)
+  else if (t.dataset.do == 'forget') { await fetch('/do/forget?' + F.key, {method:'POST'}); now.was = null; draw() }
+  else if (t.dataset.do) {
     const name = t.dataset.do, said = $({save:'save-said', flash:'flash-said'}[name] || 'said')
     said.hidden = false; said.textContent = name == 'flash' ? "Flashing. Don't unplug the keyboard..." : 'One moment...'; t.disabled = busy = true
     try {

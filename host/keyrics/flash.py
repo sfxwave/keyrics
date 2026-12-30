@@ -72,7 +72,7 @@ def dfu(*args, ask=False):
 def flash(version):
     """-> where the old firmware was saved"""
     if not possible(version):
-        raise Refused("The Flash button doesn't know this keyboard. Please use the steps below it.")
+        raise Refused("The Flash button doesn't know this keyboard. Please do it by hand.")
     if waiting() != 1:
         raise Refused("Put the keyboard in flashing mode first." if not waiting() else
                       "More than one device is in flashing mode. Unplug the others first.")
@@ -88,7 +88,7 @@ def flash(version):
         raise Refused("Couldn't read the old firmware, so nothing was changed.\n\n" + said[-300:].strip())
     if not is_for(old.read_bytes(), version):
         raise Refused("What's on this keyboard isn't firmware for the version you chose, so nothing was changed. "
-                      "Check the version in step 1. If an earlier flash was cut short, use the command below instead.")
+                      "Check the version you chose. If an earlier flash was cut short, do it by hand instead.")
     said = dfu("-s", f"{START}:leave", "-D", str(new), ask=ask)
     if "File downloaded successfully" not in said:
         raise Refused("Flashing didn't finish. Leave the keyboard plugged in and press Flash again.\n"

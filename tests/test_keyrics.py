@@ -269,6 +269,34 @@ class Gui(unittest.TestCase):
                 same = [w for w in b["versions"] if w["usb"] == v["usb"]]
                 self.assertEqual(len({w["label"] for w in same}), len(same), f"{b['name']}: nobody could tell these apart")
 
+    def test_page_remembers_the_keyboard_in_flashing_mode(self):
+        w = gui.Watch()
+        self.assertIsNone(w.look({}, True), "it was in flashing mode from the start")
+        w.look({"a:1": "Desk", "b:2": "Mine"}, False)
+        self.assertIsNone(w.look({"a:1": "Desk"}, False), "unplugged")
+        self.assertEqual(w.look({"a:1": "Desk"}, True), ("b:2", "Mine"))
+        self.assertEqual(w.look({}, True), ("b:2", "Mine"), "unplugging another one changes nothing")
+        w.look({"c:3": "Third"}, False)
+        self.assertEqual(w.look({}, True), ("c:3", "Third"), "the last one that went away")
+        w.forget()
+        self.assertIsNone(w.look({}, True))
+
+    @unittest.skipIf(WINDOWS, "Linux only")
+    def test_page_sees_other_programs_on_the_keyboard(self):
+        with tempfile.NamedTemporaryFile() as f:
+            code = "import sys,time; f=open(sys.argv[1]); print(1,flush=True); time.sleep(20)"
+            script = Path(f.name + "_rival.py")
+            script.write_text(code)
+            p = subprocess.Popen([sys.executable, str(script), f.name], stdout=subprocess.PIPE)
+            try:
+                p.stdout.readline()
+                self.assertEqual(gui.others(f.name), [script.name])
+            finally:
+                p.kill()
+                p.communicate()
+                script.unlink()
+            self.assertEqual(gui.others(f.name), [])
+
     def test_lookalikes_are_all_offered(self):
         (board, versions), = gui.plugged_in({"320f:5044", "1234:5678"})
         self.assertEqual({gui.BOARDS[board]["versions"][v]["boot"] for v in versions}, {"stm32-dfu", "wb32-dfu"})

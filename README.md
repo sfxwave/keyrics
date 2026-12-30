@@ -85,9 +85,13 @@ You need one that [QMK supports](https://github.com/qmk/qmk_firmware/tree/master
 git submodule add https://github.com/sfxwave/keyrics modules/sfxwave
 ```
 
+Then turn it on in your keymap's `keymap.json`, the file next to your `keymap.c`. If there isn't one, make it with just this in it:
+
 ```json
 { "modules": ["sfxwave/keyrics"] }
 ```
+
+If there is one already, add only the `"modules"` line to it.
 
 Put `KR_BARS` and `KR_LYRC` in your keymap to switch from the keyboard itself.
 

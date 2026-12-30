@@ -3,6 +3,7 @@ It is served to this computer only, and flashes nothing until you press Flash.""
 import contextlib
 import io
 import json
+import os
 import secrets
 import shutil
 import threading
@@ -43,16 +44,67 @@ def plugged_in(ids):
     return [f for f in found if f[1]]
 
 
+class Watch:
+    """Remembers which keyboard went away just before one showed up in flashing mode: there it no longer says who it is."""
+
+    def __init__(self):
+        self.seen, self.clock, self.was = {}, 0, None  # {USB ID: (when, name)}
+
+    def look(self, keyboards, flashing):
+        """keyboards: {USB ID: name} plugged in now. -> (USB ID, name) of the one in flashing mode, or None if unknown"""
+        self.clock += 1
+        for usb, name in keyboards.items():
+            self.seen[usb] = self.clock, name
+        if not flashing:
+            self.was = None
+        elif not self.was:
+            gone = [(when, usb, name) for usb, (when, name) in self.seen.items() if usb not in keyboards]
+            self.was = max(gone)[1:] if gone else None
+        return self.was
+
+    def forget(self):
+        self.__init__()
+
+
+WATCH = Watch()
+
+
+def others(path):
+    """Names of other programs that have the keyboard open. Two at once fight over the lights. Linux only."""
+    names = set()
+    for p in Path("/proc").glob("[0-9]*"):
+        try:
+            if int(p.name) == os.getpid() or not any(os.readlink(f) == path for f in (p / "fd").iterdir()):
+                continue
+            words = [Path(w).name for w in (p / "cmdline").read_text("utf-8", "replace").split("\0") if w]
+        except OSError:  # it ended, or belongs to another user
+            continue
+        if "keyrics" not in words[:4]:
+            script = len(words) > 1 and words[0].startswith("python") and next((w for w in words[1:] if w[0] != "-"), "")
+            names.add(script or (words or ["another program"])[0])
+    return sorted(names)
+
+
 def state():
     ids = usb_ids()
+    boot = sorted({BOOTLOADERS[i] for i in ids if i in BOOTLOADERS})
+    known = {v["usb"]: b["name"] for b in BOARDS for v in b["versions"] if v["usb"] in ids}
+    try:
+        known = {usb: name for _, name, usb in candidates()} | known
+    except OSError:
+        pass
+    was = WATCH.look(known, bool(boot))
     out = {"found": plugged_in(ids), "saved": [v["target"] for b in BOARDS for v in b["versions"] if v["usb"] in ids and layout.saved(v)],
-           "boot": sorted({BOOTLOADERS[i] for i in ids if i in BOOTLOADERS}), "ready": None,
+           "boot": boot, "ready": None, "others": [],
+           "was": was and {"usb": was[0], "name": was[1], "found": plugged_in({was[0]})},
            "missing": [] if WINDOWS else [n for n in ("cava", "playerctl") if not shutil.which(n)]}
     try:
         kb = Keyboard.find()
         if kb:
             try:
                 out["ready"] = {"name": kb.name, "mode": MODES[kb.status() or 0]}
+                if not WINDOWS:
+                    out["others"] = others(kb.path)
             finally:
                 kb.close()
     except PermissionError:
@@ -125,6 +177,9 @@ class Page(BaseHTTPRequestHandler):
         if name in ("save", "restore", "flash"):
             size = min(200, int(self.headers.get("Content-Length") or 0))
             return self.answer(keyboard_job(name, self.rfile.read(size).decode("utf-8", "replace")))
+        if name == "forget":
+            WATCH.forget()
+            return self.answer({"ok": True})
         if name not in ACTIONS:
             return self.send(404, "text/plain", b"")
         self.answer(act(name))
