@@ -108,9 +108,10 @@ Colour, brightness and fade speed follow your keyboard's normal RGB controls.
 
 | | |
 |---|---|
-| Runs on a real keyboard | Keychron Q2 (ANSI, knob): bars, lyrics, typing and VIA |
-| Builds | Every keyboard in `keyrics gui`, and more. **Only the Q2 has been tried for real**, so tell us about yours. |
-| Windows | New. It has not had much use on real PCs yet, so please report anything odd. |
+| Keychron Q2 (ANSI, knob), Linux | Bars, lyrics, typing and VIA all work |
+| Aftermarket Keycult TKL, Windows | Bars keep up with the music, and carry on when you switch between speakers and headphones. Built and tested by [Jubakuba](https://github.com/Jubakuba) |
+| Other keyboards | Everything in `keyrics gui` builds, but **only the two above have been tried for real**, so tell us about yours. |
+| Lyrics on Windows | Nobody has told us how they do yet, so please report anything odd. |
 | Flash button | New. Its checks are tested, but it has not flashed a real keyboard yet. |
 | Not supported | Split keyboards light up only on the half with the cable. macOS. Wireless modes. |
 
