@@ -12,6 +12,9 @@ It works on QMK keyboards with per-key RGB, with a small program on Linux or Win
   They come from [LRCLIB](https://lrclib.net). `keyrics set words 0` leaves just the bars.
 - **It stays a keyboard.** Your keymap, VIA and other lighting effects still work.
 
+<p align="center"><img src="assets/keycult-tkl.webp" alt="A real keyboard in the dark, with red, white, green and blue bars moving under its keys to the music" width="100%"><br>
+<sub>On a real keyboard: <a href="https://github.com/Jubakuba">Jubakuba</a>'s aftermarket Keycult TKL, running keyrics from Windows.</sub></p>
+
 ## Try it now, without flashing anything
 
 **Windows 10 or 11:** download [keyrics.exe](https://github.com/sfxwave/keyrics/releases/latest/download/keyrics.exe) and open it
